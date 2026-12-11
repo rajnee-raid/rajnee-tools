@@ -64,6 +64,17 @@ local function factionColor(f)
 end
 
 local pins = {}
+local function pinEnter(self)
+  local w = self.w; local col, txt = factionColor(w[4])
+  GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+  GameTooltip:SetText("Moonwell", 0.6, 0.8, 1)
+  GameTooltip:AddLine(w[5], 1, 1, 1, true)
+  GameTooltip:AddLine(txt, col[1], col[2], col[3])
+  GameTooltip:AddLine(("%s  %.1f, %.1f"):format(w[1], w[2], w[3]), 0.7, 0.7, 0.7)
+  GameTooltip:AddLine("Métete en el agua para hacer Mooncloth.", C.accent[1], C.accent[2], C.accent[3], true)
+  GameTooltip:Show()
+end
+
 local function pin(i)
   if pins[i] then return pins[i] end
   local canvas = WorldMapFrame:GetCanvas()
@@ -72,16 +83,7 @@ local function pin(i)
   b.ring = b:CreateTexture(nil, "BACKGROUND"); b.ring:SetAllPoints()
   b.ic = b:CreateTexture(nil, "ARTWORK"); b.ic:SetPoint("TOPLEFT", 2, -2); b.ic:SetPoint("BOTTOMRIGHT", -2, 2)
   b.ic:SetTexture("Interface\\Icons\\INV_Fabric_Moonrag_01"); b.ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-  b:SetScript("OnEnter", function(self)
-    local w = self.w; local col, txt = factionColor(w[4])
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:SetText("Moonwell", 0.6, 0.8, 1)
-    GameTooltip:AddLine(w[5], 1, 1, 1, true)
-    GameTooltip:AddLine(txt, col[1], col[2], col[3])
-    GameTooltip:AddLine(("%s  %.1f, %.1f"):format(w[1], w[2], w[3]), 0.7, 0.7, 0.7)
-    GameTooltip:AddLine("Métete en el agua para hacer Mooncloth.", C.accent[1], C.accent[2], C.accent[3], true)
-    GameTooltip:Show()
-  end)
+  b:SetScript("OnEnter", pinEnter)
   b:SetScript("OnLeave", function() GameTooltip:Hide() end)
   pins[i] = b
   return b
@@ -120,19 +122,70 @@ end
 local function hookMap()
   if not WorldMapFrame or WorldMapFrame.rajneeHooked then return end
   WorldMapFrame.rajneeHooked = true
-  WorldMapFrame:HookScript("OnShow", function() pcall(refresh) end)
-  if WorldMapFrame.OnMapChanged then hooksecurefunc(WorldMapFrame, "OnMapChanged", function() pcall(refresh) end) end
-  if WorldMapFrame.OnCanvasScaleChanged then hooksecurefunc(WorldMapFrame, "OnCanvasScaleChanged", function() pcall(refresh) end) end
+  local function r() if not HBDP then pcall(refresh) end end
+  WorldMapFrame:HookScript("OnShow", function() update() end)
+  if WorldMapFrame.OnMapChanged then hooksecurefunc(WorldMapFrame, "OnMapChanged", r) end
+  if WorldMapFrame.OnCanvasScaleChanged then hooksecurefunc(WorldMapFrame, "OnCanvasScaleChanged", r) end
 end
 
-RT.Moonwells = {refresh = function() pcall(refresh) end}
+-------------------------------------------------------------------------------
+-- HereBeDragons-Pins (la librería que usa GatherMate): funciona con OpenMap y
+-- otros mapas. Si está cargada, la uso; si no, pinto yo sobre el mapa.
+-------------------------------------------------------------------------------
+local HBDP, hbdPins, hbdOn = nil, {}, false
+local function newPin(w, sz)
+  local b = CreateFrame("Button", nil, UIParent)
+  b:SetSize(sz, sz)
+  b.ring = b:CreateTexture(nil, "BACKGROUND"); b.ring:SetAllPoints()
+  local col = factionColor(w[4]); b.ring:SetColorTexture(col[1], col[2], col[3], 1)
+  b.ic = b:CreateTexture(nil, "ARTWORK"); b.ic:SetPoint("TOPLEFT", 2, -2); b.ic:SetPoint("BOTTOMRIGHT", -2, 2)
+  b.ic:SetTexture("Interface\\Icons\\INV_Fabric_Moonrag_01"); b.ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  b.w = w
+  b:SetScript("OnEnter", pinEnter)
+  b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  return b
+end
+local function hbdRefresh()
+  if not HBDP then return false end
+  local want = RT:Enabled("moonwells") and hasTailoring()
+  if want == hbdOn then return true end
+  HBDP:RemoveAllWorldMapIcons("RajneeMoonwells")
+  if HBDP.RemoveAllMinimapIcons then HBDP:RemoveAllMinimapIcons("RajneeMoonwells") end
+  hbdOn = want
+  if not want then return true end
+  if not zoneID then resolve() end
+  local flag = HBD_PINS_WORLDMAP_SHOW_CONTINENT or 2
+  for i, w in ipairs(WELLS) do
+    local zid = zoneID[w[1]]
+    if zid then
+      hbdPins[i] = hbdPins[i] or {map = newPin(w, 16), mini = newPin(w, 12)}
+      pcall(HBDP.AddWorldMapIconMap, HBDP, "RajneeMoonwells", hbdPins[i].map, zid, w[2] / 100, w[3] / 100, flag)
+      if HBDP.AddMinimapIconMap then pcall(HBDP.AddMinimapIconMap, HBDP, "RajneeMoonwells", hbdPins[i].mini, zid, w[2] / 100, w[3] / 100, false, false) end
+    end
+  end
+  return true
+end
+
+local function update()
+  if not HBDP and LibStub then HBDP = LibStub("HereBeDragons-Pins-2.0", true) end
+  if HBDP then
+    for _, b in ipairs(pins) do b:Hide() end
+    pcall(hbdRefresh)
+  else
+    pcall(refresh)
+  end
+end
+
+RT.Moonwells = {refresh = update}
 
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_LOGIN")
 ev:RegisterEvent("ADDON_LOADED")
 ev:RegisterEvent("SKILL_LINES_CHANGED")
+pcall(ev.RegisterEvent, ev, "LEARNED_SPELL_IN_TAB")
 ev:SetScript("OnEvent", function(_, e, name)
   if e == "PLAYER_LOGIN" or (e == "ADDON_LOADED" and name == "Blizzard_WorldMap") then pcall(hookMap) end
-  if e == "SKILL_LINES_CHANGED" then pcall(refresh) end
+  if e == "PLAYER_LOGIN" then C_Timer.After(3, update) end -- cuando GatherMate ya ha cargado su librería
+  if e == "SKILL_LINES_CHANGED" or e == "LEARNED_SPELL_IN_TAB" then update() end
 end)
 end)

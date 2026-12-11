@@ -27,7 +27,7 @@ local GREEN = {
   {60, ID, 1.5, GEE, 1.5, LBS, 0.75, 0.20, 0.05},
   {999, ID, 3.5, GEE, 2.5, LBS, 0.75, 0.20, 0.05},
 }
-local BLUE = {{25, SGS, 1}, {30, LGS, 1}, {35, SGW, 1}, {40, LGW, 1}, {45, SRS, 1}, {50, LRS, 1}, {55, SBS, 1}, {999, LBS, 1}}
+local BLUE = {{25, SGS, 1}, {30, LGS, 1}, {35, SGW, 1}, {40, LGW, 1}, {45, SRS, 1}, {50, LRS, 1}, {55, SBS, 1}, {999, LBS, 0.995, NEX, 0.005}}
 local EPIC = {{45, SRS, 3}, {50, LRS, 3}, {55, SBS, 3}, {999, NEX, 1.2}}
 
 local function p(id) return RT:AHPrice(id) or 0 end
@@ -42,7 +42,7 @@ local function tableValue(q, ilvl, isWeapon)
       end
     end
   elseif q == 3 then
-    for _, b in ipairs(BLUE) do if ilvl <= b[1] then return b[3] * p(b[2]) end end
+    for _, b in ipairs(BLUE) do if ilvl <= b[1] then return b[3] * p(b[2]) + (b[4] and b[5] * p(b[4]) or 0) end end
   elseif q == 4 then
     for _, b in ipairs(EPIC) do if ilvl <= b[1] then return b[3] * p(b[2]) end end
   end
@@ -81,6 +81,9 @@ local function judge(tt, id, link, lines)
   if (classID ~= 2 and classID ~= 4) or SKIP_LOC[equipLoc or ""] then return end
   if not q or q < 2 or q > 4 then return end
   if IsEquippedItem and IsEquippedItem(id) then return end
+  if RT.Tier and RT.Tier.isTier and RT.Tier.isTier(id) then
+    tt:AddLine("» Guárdala: pieza de tier", 0.7, 0.45, 1); tt:Show(); return
+  end
 
   local opts = {}
   opts[#opts + 1] = {k = "vend", v = sell or 0}

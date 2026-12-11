@@ -186,20 +186,23 @@ local function judge(tt, id, link, lines)
     local _, _, _, loc16 = GetItemInfoInstant(eq[16].id)
     if loc16 == "INVTYPE_2HWEAPON" then cur = nil end
   end
-  tt:AddLine(" ")
-  local head = TAG .. " (" .. specLabel(sp) .. "): valor " .. fmt(mine)
+  if DB.tooltip == false then return end
+  -- una sola línea: Grimorio (spec): MEJORA/PEOR/IGUAL  · frente a lo que llevas
+  local head = TAG .. " |cff8a8075(" .. specLabel(sp) .. ")|r "
   if worn then
-    tt:AddLine(head .. "  |cffaaaaaa· lo llevas puesto|r")
+    tt:AddLine(head .. "|cffaaaaaalo llevas puesto · " .. fmt(mine) .. "|r")
   elseif cur == nil then
-    tt:AddLine(head .. "  |cffaaaaaa· no cabe con tu arma a dos manos|r")
+    tt:AddLine(head .. "|cffaaaaaano cabe con tu arma a dos manos|r")
   else
     local d = mine - cur
     local req = select(5, GetItemInfo(id))
     local lvl = (req and req > UnitLevel("player")) and ("  |cffff9933(a nivel " .. req .. ")|r") or ""
-    if d > 0.5 then tt:AddLine(head .. "  |cff33ff33MEJORA +" .. fmt(d) .. "|r" .. lvl)
-    elseif d < -0.5 then tt:AddLine(head .. "  |cffff4444PEOR " .. fmt(d) .. "|r" .. lvl)
-    else tt:AddLine(head .. "  |cffffff00IGUAL|r" .. lvl) end
-    tt:AddLine("   frente a " .. curName .. " (" .. fmt(cur) .. ")", 0.75, 0.75, 0.75)
+    local verdict
+    if d > 0.5 then verdict = "|cff33ff33MEJORA +" .. fmt(d) .. "|r"
+    elseif d < -0.5 then verdict = "|cffff4444PEOR " .. fmt(d) .. "|r"
+    else verdict = "|cffffff00IGUAL|r" end
+    local vs = (curName or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|H.-|h", ""):gsub("|h", "")
+    tt:AddLine(head .. verdict .. lvl .. "  |cff8a8075vs " .. vs .. "|r")
   end
   tt:Show()
 end

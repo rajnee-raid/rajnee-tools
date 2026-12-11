@@ -224,12 +224,20 @@ end
 
 -- Nivel de una profesión (por nombre en inglés o español); nil si no la tiene
 function RT:Skill(...)
-  if not (GetNumSkillLines and GetSkillLineInfo) then return nil end
-  local want = {}
-  for i = 1, select("#", ...) do want[(select(i, ...)):lower()] = true end
-  for i = 1, GetNumSkillLines() do
-    local name, isHeader, _, rank = GetSkillLineInfo(i)
-    if name and not isHeader and want[name:lower()] then return rank or 1 end
+  local names = {...}
+  -- 1) la lista de habilidades (si la sección de profesiones no está plegada)
+  if GetNumSkillLines and GetSkillLineInfo then
+    local want = {}
+    for _, n in ipairs(names) do want[n:lower()] = true end
+    for i = 1, GetNumSkillLines() do
+      local name, isHeader, _, rank = GetSkillLineInfo(i)
+      if name and not isHeader and want[name:lower()] then return rank or 1 end
+    end
+  end
+  -- 2) el hechizo de la profesión en el libro (funciona aunque la lista esté plegada)
+  for _, n in ipairs(names) do
+    if C_Spell and C_Spell.GetSpellInfo then local ok, info = pcall(C_Spell.GetSpellInfo, n); if ok and info then return 1 end end
+    if GetSpellInfo then local ok, nm = pcall(GetSpellInfo, n); if ok and nm then return 1 end end
   end
   return nil
 end

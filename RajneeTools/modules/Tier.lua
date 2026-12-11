@@ -122,11 +122,32 @@ local function build()
   win:SetScript("OnShow", refresh)
 end
 
+local function undock()
+  if win and win.docked then
+    win.docked = false
+    win:ClearAllPoints()
+    if DB.pos then win:SetPoint(DB.pos[1], UIParent, DB.pos[2], DB.pos[3], DB.pos[4]) else win:SetPoint("CENTER") end
+  end
+end
 local function toggle()
   if not win then build() end
-  win:SetShown(not win:IsShown())
+  if win:IsShown() then win:Hide() else undock(); win:Show() end
 end
-RT.Tier = {toggle = toggle}
+-- abrir pegada a otro marco (el panel de mazmorras) o con un punto dado
+local function dock(anchor, point, rel, x, y)
+  if not win then build() end
+  win.docked = true
+  win:ClearAllPoints()
+  win:SetPoint(point or "TOPLEFT", anchor, rel or "TOPRIGHT", x or 6, y or 0)
+  win:Show()
+end
+local function isTier(id)
+  for _, set in pairs(SETS) do for _, pc in ipairs(set.pieces) do if pc[2] == id or pc[3] == id then return true end end end
+end
+RT.Tier = {toggle = toggle, dock = dock, isTier = isTier,
+  hideDocked = function() if win and win.docked then win:Hide() end end,
+  shown = function() return win and win:IsShown() and win.docked end,
+  frame = function() return win end}
 
 SLASH_RAJNEETIER1 = "/tier"
 SlashCmdList.RAJNEETIER = toggle

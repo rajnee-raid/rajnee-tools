@@ -10,6 +10,8 @@ RT:RegisterModule({
     return {
       {type = "button", label = "Exportar ahora", fn = function() if SlashCmdList.GRIMORIO then SlashCmdList.GRIMORIO("") end end},
       {type = "button", label = "Recargar para guardar", fn = function() ReloadUI() end},
+      {type = "toggle", label = "Comparación en el tooltip", get = function() return not (GrimorioDB and GrimorioDB.tooltip == false) end,
+        set = function(v) if GrimorioDB then GrimorioDB.tooltip = v end end},
       {type = "choice", label = "Pesos", options = {{"auto", "Automático"}, {"frost", "Escarcha"}, {"arcane", "Arcano"}, {"fire", "Fuego"}},
         get = function() return GrimorioDB and GrimorioDB.spec or "auto" end,
         set = function(v) if SlashCmdList.GRIMORIO then SlashCmdList.GRIMORIO(v == "frost" and "escarcha" or v == "arcane" and "arcano" or v == "fire" and "fuego" or "auto") end end},

@@ -1,4 +1,4 @@
-- Nuevo módulo Tier: ventana con tus piezas de conjunto de mazmorra (Magister's / Sorcerer's en el mago, Wildheart / Feralheart en el druida) y dónde están (/tier).
-- Nuevo: una línea en el tooltip que dice si es mejor vender, desencantar o subastar.
-- Nuevo: Moonwells en el mapa si tienes Sastrería.
-- Grimorio: detecta Arcano, Fuego y Escarcha (y los híbridos como Arcano/Fuego) y vuelve a la spec automática.
+- Profesiones: se detectan aunque la sección de profesiones esté plegada (arregla Moonwells y la opción de desencantar).
+- Moonwells: usa HereBeDragons (la librería de GatherMate) si está, para que se vean con OpenMap; también en el minimapa.
+- Botón del personaje: abre Mazmorras y Tier a la vez, ya no se abre solo y queda por encima del modelo.
+- Tooltip: el Grimorio ocupa una sola línea (y se puede apagar); las piezas de tier dicen «Guárdala».

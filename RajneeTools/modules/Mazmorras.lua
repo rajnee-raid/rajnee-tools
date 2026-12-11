@@ -112,6 +112,7 @@ end
 -- Panel
 -------------------------------------------------------------------------------
 local panel, scroll, content, pool, btn = nil, nil, nil, {heads = {}, rows = {}}, nil
+local paintBtn
 
 local function headRow(i)
   local h = pool.heads[i]
@@ -212,7 +213,9 @@ local function candidates()
   add(UIParent:GetChildren())
   return out
 end
+local placing -- el marco que coloco (el panel, o la ventana de tier si no hay panel)
 local function placeInner()
+  local panel = placing or panel
   if not panel then return end
   local cf = CharacterFrame
   if not cf or not cf:GetRight() then panel:ClearAllPoints(); panel:SetPoint("CENTER"); return end
@@ -223,7 +226,7 @@ local function placeInner()
   for _ = 1, 4 do
     local moved = false
     for _, f in ipairs(list) do
-      if f and f ~= panel and f ~= cf and not (f.IsForbidden and f:IsForbidden()) and f.IsVisible and f:IsVisible() then
+      if f and f ~= panel and f ~= cf and f ~= (RT.Tier and RT.Tier.frame and RT.Tier.frame()) and not (f.IsForbidden and f:IsForbidden()) and f.IsVisible and f:IsVisible() then
         local l, r, t, b = rect(f, sc)
         if l and (r - l) < 700 and (t - b) > 120 and l > cl + 120 and l <= edge + 30 and r > edge + 4
           and math.min(t, ct) - math.max(b, cb) > 120 then
@@ -235,7 +238,8 @@ local function placeInner()
   end
   local screenW = (UIParent:GetRight() or 2000) * (UIParent:GetEffectiveScale() or 1) / sc
   panel:ClearAllPoints()
-  if edge + 6 + W > screenW then
+  local need = (panel.GetWidth and panel:GetWidth() or W) + ((RT.Tier and RT.Tier.shown() and placing == nil) and 386 or 0)
+  if edge + 6 + need > screenW then
     panel:SetPoint("TOPRIGHT", cf, "TOPLEFT", -6, 0) -- no cabe a la derecha: a la izquierda del personaje
   else
     panel:SetPoint("TOPLEFT", cf, "TOPRIGHT", edge - cr + 6, 0)
@@ -259,13 +263,32 @@ local function build()
   content = scroll.child; content:SetWidth(W - 10)
   local acc = 0
   panel:SetScript("OnUpdate", function(_, el) acc = acc + el; if acc > 1 then acc = 0; place() end end)
-  panel:SetScript("OnShow", function() place(); refresh(); if btn then btn:SetBorderColor(C.accent[1], C.accent[2], C.accent[3]) end end)
-  panel:SetScript("OnHide", function() if btn then btn:SetBorderColor(C.line[1], C.line[2], C.line[3]) end end)
+  panel:SetScript("OnShow", function() place(); refresh(); paintBtn() end)
+  panel:SetScript("OnHide", function() if RT.Tier then RT.Tier.hideDocked() end; paintBtn() end)
 end
 
+local isMage = function() return select(2, UnitClass("player")) == "MAGE" end
+local function anyOpen() return (panel and panel:IsShown()) or (RT.Tier and RT.Tier.shown()) end
+paintBtn = function()
+  if not btn then return end
+  local c = anyOpen() and C.accent or C.line
+  btn:SetBorderColor(c[1], c[2], c[3])
+end
 local function toggle()
-  if not panel then build() end
-  if panel:IsShown() then panel:Hide(); DB.open = false else panel:Show(); DB.open = true end
+  if anyOpen() then
+    if panel then panel:Hide() end
+    if RT.Tier then RT.Tier.hideDocked() end
+  elseif isMage() then
+    if not panel then build() end
+    panel:Show()
+    if RT.Tier and RT:Enabled("tier") then RT.Tier.dock(panel) end
+  elseif RT.Tier and RT:Enabled("tier") then
+    -- sin lista de mazmorras: solo la ventana de tier, junto al personaje
+    RT.Tier.dock(CharacterFrame or UIParent)
+    local f = RT.Tier.frame()
+    placing = f; pcall(placeInner); placing = nil
+  end
+  C_Timer.After(0, paintBtn)
 end
 
 -- botoncito abajo a la derecha del panel de personaje
@@ -273,7 +296,10 @@ local function makeButton()
   if btn or not CharacterFrame then return end
   local parent = PaperDollFrame or CharacterFrame
   btn = CreateFrame("Button", "RajneeMazButton", parent)
-  btn:SetSize(26, 26); btn:SetFrameLevel((parent:GetFrameLevel() or 1) + 10)
+  btn:SetSize(26, 26)
+  -- por encima del modelo 3D del personaje, que se queda con los clics
+  btn:SetFrameStrata("HIGH"); btn:SetFrameLevel((CharacterFrame:GetFrameLevel() or 1) + 100)
+  btn:RegisterForClicks("AnyUp")
   UI.Solid(btn, "BACKGROUND", {0, 0, 0}, 1):SetAllPoints()
   local t = btn:CreateTexture(nil, "ARTWORK"); t:SetPoint("TOPLEFT", 1, -1); t:SetPoint("BOTTOMRIGHT", -1, 1); t:SetTexture(RT.media .. "icon")
   UI.Border(btn, C.line, 1, "OVERLAY")
@@ -285,12 +311,12 @@ local function makeButton()
   btn:SetScript("OnClick", toggle)
   btn:SetScript("OnEnter", function(self)
     self:SetBorderColor(C.accent[1], C.accent[2], C.accent[3])
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText("Rajnee Tools · Mazmorras", 1, 1, 1)
-    GameTooltip:AddLine("Dónde te cae lo de tu lista, por prioridad.", 0.8, 0.8, 0.8, true); GameTooltip:Show()
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText("Rajnee Tools", 1, 1, 1)
+    GameTooltip:AddLine(isMage() and "Mazmorras por prioridad y tu conjunto de tier." or "Tu conjunto de tier.", 0.8, 0.8, 0.8, true); GameTooltip:Show()
   end)
-  btn:SetScript("OnLeave", function(self) if not (panel and panel:IsShown()) then self:SetBorderColor(C.line[1], C.line[2], C.line[3]) end GameTooltip:Hide() end)
-  -- si lo dejaste abierto, se abre con el personaje
-  CharacterFrame:HookScript("OnShow", function() if DB.open and select(2, UnitClass("player")) == "MAGE" then if not panel then build() end panel:Show() end end)
+  btn:SetScript("OnLeave", function() paintBtn(); GameTooltip:Hide() end)
+  -- al cerrar el personaje se cierra también la ventana de tier pegada
+  CharacterFrame:HookScript("OnHide", function() if RT.Tier then RT.Tier.hideDocked() end end)
 end
 
 RT.Maz = {toggle = toggle, refresh = refresh, place = place}
@@ -303,7 +329,7 @@ ev:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 local pend
 ev:SetScript("OnEvent", function(_, e)
   if e == "PLAYER_LOGIN" then
-    if select(2, UnitClass("player")) == "MAGE" then makeButton() end
+    makeButton()
     for _, it in ipairs(ITEMS) do if it.id and C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, it.id) end end
     return
   end
