@@ -1,7 +1,10 @@
 name: Publicar versión
+# Publica una release con RajneeTools.zip cuando cambia "## Version" en RajneeTools.toc.
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+    paths: ["RajneeTools/**", "NOTES.md"]
+  workflow_dispatch:
 permissions:
   contents: write
 jobs:
@@ -9,9 +12,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Empaquetar
-        run: zip -r RajneeTools.zip RajneeTools
-      - name: Crear la versión con el zip
+      - name: Leer la versión
+        id: v
+        run: echo "version=$(grep -m1 '^## Version:' RajneeTools/RajneeTools.toc | sed 's/^## Version:[[:space:]]*//' | tr -d '\r')" >> "$GITHUB_OUTPUT"
+      - name: Publicar si es nueva
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" RajneeTools.zip --title "Rajnee Tools ${GITHUB_REF_NAME#v}" --notes-file NOTES.md
+          V: ${{ steps.v.outputs.version }}
+        run: |
+          if gh release view "v$V" >/dev/null 2>&1; then echo "v$V ya existe"; exit 0; fi
+          zip -r RajneeTools.zip RajneeTools
+          gh release create "v$V" RajneeTools.zip --target "$GITHUB_SHA" --title "Rajnee Tools $V" --notes-file NOTES.md
