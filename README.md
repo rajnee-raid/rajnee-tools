@@ -11,6 +11,6 @@ Addon para **WoW Forever** con las herramientas de Rajnee, cada una como módulo
 
 ## Instalar con WowUp
 
-Get Addons → Install from URL → `https://github.com/mruizmarc/rajnee-tols`
+Get Addons → Install from URL → `https://github.com/mruizmarc/rajnee-tools`
 
 Fuente Barlow incluida bajo licencia SIL OFL (`RajneeTools/media/fonts/OFL.txt`).
