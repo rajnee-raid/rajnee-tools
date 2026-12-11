@@ -87,7 +87,7 @@ local function showHome()
   clear()
   header("Rajnee Tools", "Las herramientas de Rajnee para WoW Forever, en un solo addon.", RT.media .. "icon")
   local y = section("Módulos", -116)
-  for _, key in ipairs(RT.order) do
+  for _, key in ipairs(RT:List()) do
     local m = RT.modules[key]
     local f = row(y, 52)
     local i = f:CreateTexture(nil, "ARTWORK"); i:SetTexture(m.icon); i:SetSize(34, 34); i:SetPoint("LEFT", 10, 0); i:SetTexCoord(0.07, 0.93, 0.07, 0.93)
@@ -242,7 +242,7 @@ local function build()
   local y = -100
   sideItem(side, y, "Inicio", "Interface\\Icons\\INV_Misc_Gear_01", "home"); y = y - 40
   local mh = font(side, "GameFontNormal", C.accent[1], C.accent[2], C.accent[3]); mh:SetPoint("TOPLEFT", 18, y); mh:SetText("Módulos"); y = y - 24
-  for _, key in ipairs(RT.order) do
+  for _, key in ipairs(RT:List()) do
     local m = RT.modules[key]
     sideItem(side, y, m.name, m.icon, key, true); y = y - 32
   end

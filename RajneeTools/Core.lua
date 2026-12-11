@@ -2,7 +2,7 @@
 local ADDON = ...
 RajneeTools = RajneeTools or {}
 local RT = RajneeTools
-RT.version = "1.2.1"
+RT.version = "1.3.0"
 RT.media = "Interface\\AddOns\\" .. ADDON .. "\\media\\"
 RT.modules, RT.order, RT.bodies = {}, {}, {}
 RT.TAG = "|cffd4a24cRajnee|r |cffe8d5b0Tools|r"
@@ -24,7 +24,19 @@ end
 -- el código del módulo se guarda y solo se ejecuta si el módulo está activado
 function RT:ModuleBody(key, fn) self.bodies[key] = fn end
 
+-- Módulos «solo Rajnee» (private = true): solo existen en personajes que se llamen exactamente Rajnee
+function RT.IsRajnee() return UnitName and UnitName("player") == "Rajnee" end
+function RT:Allowed(key)
+  local def = self.modules[key]
+  return def and (not def.private or RT.IsRajnee())
+end
+function RT:List()
+  local t = {}
+  for _, key in ipairs(self.order) do if self:Allowed(key) then t[#t + 1] = key end end
+  return t
+end
 function RT:Enabled(key)
+  if not self:Allowed(key) then return false end
   local m = RajneeToolsDB and RajneeToolsDB.modules
   return not m or m[key] ~= false
 end
@@ -56,9 +68,42 @@ ev:SetScript("OnEvent", function(_, e, arg)
   elseif e == "PLAYER_LOGIN" then
     RT:CreateMinimapButton()
     local on = {}
-    for _, key in ipairs(RT.order) do if RT.modules[key].running then on[#on + 1] = RT.modules[key].name end end
+    for _, key in ipairs(RT:List()) do if RT.modules[key].running then on[#on + 1] = RT.modules[key].name end end
     RT:Print("cargado (" .. table.concat(on, ", ") .. ") · /rt abre el menú")
   end
+end)
+
+-------------------------------------------------------------------------------
+-- Banco: el juego solo lo deja leer con la ventana abierta, así que lo apunto
+-------------------------------------------------------------------------------
+local function bankBags()
+  local t = {BANK_CONTAINER or -1}
+  local first = (NUM_BAG_SLOTS or 4) + 1
+  for b = first, first + (NUM_BANKBAGSLOTS or 7) - 1 do t[#t + 1] = b end
+  return t
+end
+function RT:ScanBank()
+  local CC = C_Container
+  local counts = {}
+  for _, b in ipairs(bankBags()) do
+    local n = (CC and CC.GetContainerNumSlots and CC.GetContainerNumSlots(b)) or (GetContainerNumSlots and GetContainerNumSlots(b)) or 0
+    for s = 1, n do
+      local id, c
+      if CC and CC.GetContainerItemInfo then local i = CC.GetContainerItemInfo(b, s); if i then id, c = i.itemID, i.stackCount end
+      elseif GetContainerItemInfo then local _, cnt, _, _, _, _, _, _, _, iid = GetContainerItemInfo(b, s); id, c = iid, cnt end
+      if id then counts[id] = (counts[id] or 0) + (c or 1) end
+    end
+  end
+  RajneeCharDB = RajneeCharDB or {}
+  RajneeCharDB.bank = counts
+  RajneeCharDB.bankTime = time and time() or 0
+end
+RT.bankOpen = false
+local bev = CreateFrame("Frame")
+for _, e in ipairs({"BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYERBANKSLOTS_CHANGED", "BAG_UPDATE_DELAYED"}) do pcall(bev.RegisterEvent, bev, e) end
+bev:SetScript("OnEvent", function(_, e)
+  if e == "BANKFRAME_OPENED" then RT.bankOpen = true elseif e == "BANKFRAME_CLOSED" then RT.bankOpen = false; return end
+  if RT.bankOpen then C_Timer.After(0.3, function() pcall(RT.ScanBank, RT) end) end
 end)
 
 -------------------------------------------------------------------------------

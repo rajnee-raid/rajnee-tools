@@ -1,4 +1,4 @@
-- Profesiones: se detectan aunque la sección de profesiones esté plegada (arregla Moonwells y la opción de desencantar).
-- Moonwells: usa HereBeDragons (la librería de GatherMate) si está, para que se vean con OpenMap; también en el minimapa.
-- Botón del personaje: abre Mazmorras y Tier a la vez, ya no se abre solo y queda por encima del modelo.
-- Tooltip: el Grimorio ocupa una sola línea (y se puede apagar); las piezas de tier dicen «Guárdala».
+- Módulos públicos y «solo Rajnee»: Grimorio, Mazmorras y el Planificador solo aparecen en personajes llamados Rajnee. Los compañeros ven QuestBolsa, Despensa, Tier, Vender o desencantar y Moonwells.
+- Nuevo (solo Rajnee): Planificador de profesiones. Al abrir Sastrería o Encantamiento, ventana con pasos, materiales (bolsas + banco), recetas y oro total hasta 300. /plan
+- El banco se recuerda entre sesiones para todos los módulos.
+- Compañeros: botón de Tier en el panel de personaje.

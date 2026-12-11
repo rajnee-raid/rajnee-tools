@@ -157,6 +157,22 @@ for _, e in ipairs({"PLAYER_LOGIN", "BANKFRAME_OPENED", "PLAYERBANKSLOTS_CHANGED
 local bankOpen, pend
 ev:SetScript("OnEvent", function(_, e)
   if e == "PLAYER_LOGIN" then
+    -- si no está el botón de Mazmorras (otros personajes / compañeros), pongo uno propio en el personaje
+    C_Timer.After(1, function()
+      if _G.RajneeMazButton or not CharacterFrame or not _G.CharacterTrinket1Slot then return end
+      local b = CreateFrame("Button", "RajneeTierButton", PaperDollFrame or CharacterFrame)
+      b:SetSize(26, 26); b:SetFrameStrata("HIGH"); b:SetFrameLevel((CharacterFrame:GetFrameLevel() or 1) + 100)
+      UI.Solid(b, "BACKGROUND", {0, 0, 0}, 1):SetAllPoints()
+      local t = b:CreateTexture(nil, "ARTWORK"); t:SetPoint("TOPLEFT", 1, -1); t:SetPoint("BOTTOMRIGHT", -1, 1); t:SetTexture(RT.media .. "icon")
+      UI.Border(b, C.line, 1, "OVERLAY")
+      b:SetPoint("TOPRIGHT", _G.CharacterTrinket1Slot, "BOTTOMRIGHT", 0, -10)
+      b:SetScript("OnClick", function()
+        if win and win:IsShown() then win:Hide() else dock(CharacterFrame) end
+      end)
+      b:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText("Rajnee Tools · Tier", 1, 1, 1); GameTooltip:Show() end)
+      b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+      CharacterFrame:HookScript("OnHide", function() if win and win.docked then win:Hide() end end)
+    end)
     local set = SETS[select(2, UnitClass("player"))]
     if set and C_Item and C_Item.RequestLoadItemDataByID then
       for _, pc in ipairs(set.pieces) do pcall(C_Item.RequestLoadItemDataByID, pc[2]); pcall(C_Item.RequestLoadItemDataByID, pc[3]) end

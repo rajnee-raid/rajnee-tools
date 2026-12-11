@@ -211,15 +211,21 @@ function UI.Scroll(parent)
   return sf
 end
 
--- Recuento de un objeto: bolsas y total (con banco)
+-- Recuento de un objeto: bolsas y total (bolsas + banco; el banco, de la última vez que lo abriste)
 function UI.Count(id)
   if not id then return 0, 0 end
   local f = (C_Item and C_Item.GetItemCount) or GetItemCount
   if not f then return 0, 0 end
   local ok1, bags = pcall(f, id)
-  local ok2, all = pcall(f, id, true)
-  bags = ok1 and bags or 0; all = ok2 and all or bags
-  return bags or 0, math.max(all or 0, bags or 0)
+  bags = (ok1 and bags) or 0
+  local bank
+  if RT.bankOpen then
+    local ok2, all = pcall(f, id, true)
+    bank = math.max(0, ((ok2 and all) or bags) - bags)
+  else
+    bank = (RajneeCharDB and RajneeCharDB.bank and RajneeCharDB.bank[id]) or 0
+  end
+  return bags, bags + bank
 end
 
 -- Nivel de una profesión (por nombre en inglés o español); nil si no la tiene

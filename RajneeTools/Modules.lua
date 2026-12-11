@@ -2,7 +2,7 @@
 local RT = RajneeTools
 
 RT:RegisterModule({
-  key = "grimorio", name = "Grimorio", icon = "Interface\\Icons\\INV_Misc_Book_09",
+  key = "grimorio", private = true, name = "Grimorio", icon = "Interface\\Icons\\INV_Misc_Book_09",
   tagline = "Valora el equipo y exporta tu personaje",
   desc = "Te dice en el tooltip si un objeto te mejora con los pesos de tu spec (estilo Pawn) y guarda una foto de tu personaje (equipo, bolsas, talentos, profesiones, reputación) para importarla en la web del Grimorio.",
   cmds = {{"/grim", "Exportar el personaje (luego /reload)"}, {"/grim pesos", "Ver o cambiar los pesos"}, {"/grim escarcha | arcano | auto", "Elegir los pesos de la spec"}},
@@ -51,7 +51,7 @@ RT:RegisterModule({
 })
 
 RT:RegisterModule({
-  key = "mazmorras", name = "Mazmorras", icon = "Interface\\Icons\\INV_Misc_Head_Dragon_Black",
+  key = "mazmorras", private = true, name = "Mazmorras", icon = "Interface\\Icons\\INV_Misc_Head_Dragon_Black",
   tagline = "Botón en el panel de personaje con tus mazmorras por prioridad",
   desc = "Abajo a la derecha del panel de personaje aparece un botoncito con el icono de Rajnee Tools. Abre un panel pequeño con las mazmorras ordenadas por lo que te dan para tu lista budget: qué objeto, de qué jefe y cuánto mejora, con el tooltip del objeto. Lo que ya tienes (equipado, bolsas o banco) se oculta solo; con clic derecho lo marcas a mano.",
   cmds = {{"/rt maz", "Abrir o cerrar el panel de mazmorras"}},
@@ -84,4 +84,16 @@ RT:RegisterModule({
   tagline = "Los Moonwells para hacer Mooncloth, en el mapa",
   desc = "Si el personaje tiene Sastrería, marca en el mapa del mundo los Moonwells donde se puede hacer Mooncloth: verde si no hay guardias, naranja si hay bichos hostiles y rojo si es un pueblo de la Alianza. Pasa el ratón por encima para ver el sitio y las coordenadas.",
   note = "Coordenadas de la guía de Moonwells de WoW Forever (conquestcapped.com).",
+})
+
+RT:RegisterModule({
+  key = "plan", private = true, name = "Planificador", icon = "Interface\\Icons\\INV_Misc_Note_01",
+  tagline = "Lo que falta para subir Sastrería y Encantamiento a 300",
+  desc = "Al abrir Sastrería o Encantamiento aparece una ventana al lado con los pasos que te quedan, los materiales que necesitas, cuántos tienes entre bolsas y banco y cuántos te faltan, las recetas por comprar y el oro total. Sastrería: 60 Runecloth Shoulders para 280-300 (el Runecloth suelto cuenta como Bolts). Encantamiento: la guía de wow-professions para Forever, con todas las recetas de Annora en Uldaman.",
+  cmds = {{"/plan sastreria", "Ver el plan sin abrir la profesión"}, {"/plan encantamiento", "Ídem para Encantamiento"}},
+  actions = function() return {
+    {type = "button", label = "Plan de Sastrería", fn = function() SlashCmdList.RAJNEEPLAN("sastreria") end},
+    {type = "button", label = "Plan de Encantamiento", fn = function() SlashCmdList.RAJNEEPLAN("encantamiento") end},
+  } end,
+  note = "Los reactivos se leen de la propia receta cuando abres la profesión, y los precios de las recetas de Annora cuando abres su entrenador. Abre el banco una vez para contar lo que guardas.",
 })
