@@ -1,1 +1,1 @@
-Estilo nuevo en todos los módulos (fuente Barlow, iconos con zoom, monedas con icono), pestaña de Despensa en la casa de subastas con la columna «Tienes», y panel de Mazmorras en el personaje que ya no se pisa con el panel extendido ni con la lista BiS.
+Igual que la 1.1 (estilo nuevo, pestaña de Despensa en la subasta, panel de Mazmorras), ahora con release.json para que WowUp pueda instalarlo.

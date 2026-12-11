@@ -22,4 +22,8 @@ jobs:
         run: |
           if gh release view "v$V" >/dev/null 2>&1; then echo "v$V ya existe"; exit 0; fi
           zip -r RajneeTools.zip RajneeTools
-          gh release create "v$V" RajneeTools.zip --target "$GITHUB_SHA" --title "Rajnee Tools $V" --notes-file NOTES.md
+          # release.json (formato del packager de BigWigs): WowUp lo usa para saber para qué cliente es el zip
+          printf '{"releases":[{"name":"RajneeTools","version":"%s","filename":"RajneeTools.zip","nolib":false,"metadata":[%s]}]}' "$V" \
+            '{"flavor":"mainline","interface":120105},{"flavor":"classic","interface":11507},{"flavor":"bcc","interface":20505},{"flavor":"wrath","interface":30403},{"flavor":"cata","interface":40402},{"flavor":"mists","interface":50500}' > release.json
+          cat release.json
+          gh release create "v$V" RajneeTools.zip release.json --target "$GITHUB_SHA" --title "Rajnee Tools $V" --notes-file NOTES.md
