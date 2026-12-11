@@ -238,7 +238,7 @@ local function render(key, plan, rank, res)
   if #res.steps == 0 then local r = add("text"); r.a:SetText("|cff66e673¡Ya estás en " .. plan.target .. "!|r"); r.b:SetText(""); r.c:SetText("") end
   for _, st in ipairs(res.steps) do
     local r = add("text")
-    r.a:SetText(st.n .. "×  " .. st.recipe); r.b:SetText(st.from .. " → " .. st.to); r.c:SetText("")
+    r.a:SetText(st.n .. "×  " .. st.recipe); r.b:SetText(st.from .. " – " .. st.to); r.c:SetText("")
   end
   -- materiales
   y = y + 6
@@ -253,7 +253,7 @@ local function render(key, plan, rank, res)
       r.a:SetText(nm)
     end
     r.b:SetText(m.need .. " / " .. (m.haveEq or m.have) .. " / " .. (m.miss > 0 and ("|cffffffff" .. m.miss .. "|r") or "|cff66e6730|r"))
-    if m.miss == 0 then r.c:SetText("|cff66e673✓|r")
+    if m.miss == 0 then r.c:SetText("|TInterface\\RaidFrame\\ReadyCheck-Ready:13:13|t")
     elseif m.cost then r.c:SetText(UI.Money(m.cost, 11))
     else r.c:SetText("|cffaa8866sin precio|r") end
     r.tip = function()
@@ -277,7 +277,7 @@ local function render(key, plan, rank, res)
       r.a:SetText(rc.name)
       if rc.known then r.a:SetTextColor(0.5, 0.47, 0.42) end
       r.b:SetText(rc.where)
-      r.c:SetText(rc.known and "|cff66e673✓ la tienes|r" or (rc.cost and (UI.Money(rc.cost, 11) .. (rc.real and "" or " |cff8a8075*|r")) or "|cffaa8866¿precio?|r"))
+      r.c:SetText(rc.known and "|cff66e673la tienes|r |TInterface\\RaidFrame\\ReadyCheck-Ready:13:13|t" or (rc.cost and (UI.Money(rc.cost, 11) .. (rc.real and "" or " |cff8a8075*|r")) or "|cffaa8866¿precio?|r"))
       r.tip = function()
         GameTooltip:SetText(rc.name, 1, 1, 1)
         GameTooltip:AddLine(rc.where, C.accent[1], C.accent[2], C.accent[3])
@@ -288,7 +288,7 @@ local function render(key, plan, rank, res)
   for j = i + 1, #pool do pool[j]:Hide() end
   content:SetHeight(math.max(1, y)); scroll.Update()
   local total = res.matCost + res.recCost
-  win.title:SetText(plan.title .. "  " .. rank .. " → " .. plan.target)
+  win.title:SetText(plan.title .. "  " .. rank .. " / " .. plan.target)
   win.total:SetText(UI.Money(total, 14))
   win.split:SetText("materiales " .. UI.Money(res.matCost, 10) .. "   ·   recetas " .. UI.Money(res.recCost, 10))
   local bank = RajneeCharDB and RajneeCharDB.bankTime

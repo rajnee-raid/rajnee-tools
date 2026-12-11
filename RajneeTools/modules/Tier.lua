@@ -7,14 +7,14 @@ local DB
 -- {hueco, id T0, id T0.5, de dónde sale la T0}
 local SETS = {
   MAGE = {t0 = "Magister's Regalia", t05 = "Sorcerer's Regalia", pieces = {
-    {"Cabeza", 16686, 22065, "Darkmaster Gandling · Scholomance"},
-    {"Hombros", 16689, 22068, "Gyth · Upper Blackrock Spire"},
-    {"Pecho", 16688, 22069, "General Drakkisath · Upper Blackrock Spire"},
+    {"Cabeza", 16686, 22065, "Darkmaster Gandling · Scholomance", dun = "Scholomance", boss = "Darkmaster Gandling"},
+    {"Hombros", 16689, 22068, "Gyth · Upper Blackrock Spire", dun = "Upper Blackrock Spire", boss = "Gyth"},
+    {"Pecho", 16688, 22069, "General Drakkisath · Upper Blackrock Spire", dun = "Upper Blackrock Spire", boss = "General Drakkisath"},
     {"Muñecas", 16683, 22063},
     {"Manos", 16684, 22066},
     {"Cintura", 16685, 22062},
-    {"Piernas", 16687, 22067, "Baron Rivendare · Stratholme (no-muertos)"},
-    {"Pies", 16682, 22064, "Hearthsinger Forresten · Stratholme (vivos)"},
+    {"Piernas", 16687, 22067, "Baron Rivendare · Stratholme (no-muertos)", dun = "Stratholme (no-muertos)", boss = "Baron Rivendare"},
+    {"Pies", 16682, 22064, "Hearthsinger Forresten · Stratholme (vivos)", dun = "Stratholme (vivos)", boss = "Hearthsinger Forresten"},
   }},
   DRUID = {t0 = "Wildheart Raiment", t05 = "Feralheart Raiment", pieces = {
     {"Cabeza", 16720, 22109}, {"Hombros", 16718, 22112}, {"Pecho", 16706, 22113}, {"Muñecas", 16714, 22108},
@@ -144,7 +144,19 @@ end
 local function isTier(id)
   for _, set in pairs(SETS) do for _, pc in ipairs(set.pieces) do if pc[2] == id or pc[3] == id then return true end end end
 end
-RT.Tier = {toggle = toggle, dock = dock, isTier = isTier,
+-- piezas que te faltan (ni T0 ni T0.5) y de las que sé dónde caen
+local function missing()
+  local set = SETS[select(2, UnitClass("player"))]
+  local out = {}
+  if not set or not DB then return out end
+  for _, pc in ipairs(set.pieces) do
+    if pc.dun and not where(pc[2]) and not where(pc[3]) then
+      out[#out + 1] = {slot = pc[1], id = pc[2], dun = pc.dun, boss = pc.boss, set = set.t0}
+    end
+  end
+  return out
+end
+RT.Tier = {toggle = toggle, dock = dock, isTier = isTier, missing = missing,
   hideDocked = function() if win and win.docked then win:Hide() end end,
   shown = function() return win and win:IsShown() and win.docked end,
   frame = function() return win end}

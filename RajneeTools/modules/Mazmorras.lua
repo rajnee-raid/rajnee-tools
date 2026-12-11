@@ -24,6 +24,8 @@ local SHORT = {["Stratholme (no-muertos)"] = "Stratholme · no-muertos", ["Strat
   ["Lower Blackrock Spire"] = "Lower Blackrock Spire", ["Upper Blackrock Spire"] = "Upper Blackrock Spire"}
 local GREEN = {0.40, 0.90, 0.45}
 local BLUE = UI.Q[3]
+local TIERC = {0.70, 0.50, 1.0}
+local GII = (C_Item and C_Item.GetItemInfo) or GetItemInfo
 local W = 300
 
 -------------------------------------------------------------------------------
@@ -71,9 +73,21 @@ local function plan()
       g.list[#g.list + 1] = {it = it, own = own}
     end
   end
+  -- piezas de tier que te faltan (otro color, aunque no estén en la lista budget)
+  local tier = (RT.Tier and RT.Tier.missing and RT:Enabled("tier")) and RT.Tier.missing() or {}
+  for _, t in ipairs(tier) do
+    local found
+    for _, g in pairs(dgs) do for _, e in ipairs(g.list) do if e.it.id == t.id then e.tier = true; found = true end end end
+    if not found then
+      local g = dgs[t.dun]
+      if not g then g = {name = t.dun, tot = 0, list = {}}; dgs[t.dun] = g end
+      g.list[#g.list + 1] = {it = {name = GII and GII(t.id) or (t.set .. " · " .. t.slot), id = t.id, slot = t.slot, boss = t.boss, dun = t.dun, d = 0, role = "tier", note = ""}, own = false, tier = true}
+      g.tier = true
+    end
+  end
   local out = {}
   for _, g in pairs(dgs) do table.sort(g.list, function(a, b) if a.own ~= b.own then return b.own end return a.it.d > b.it.d end); out[#out + 1] = g end
-  table.sort(out, function(a, b) if a.tot ~= b.tot then return a.tot > b.tot end return a.name < b.name end)
+  table.sort(out, function(a, b) if a.tot ~= b.tot then return a.tot > b.tot end if (a.tier or false) ~= (b.tier or false) then return a.tier end return a.name < b.name end)
   return out, hidden
 end
 
@@ -100,9 +114,11 @@ local function itemTip(self)
   local ok = it.id and pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. it.id)
   if not ok or GameTooltip:NumLines() == 0 then fallbackTip(it) end
   GameTooltip:AddLine(" ")
-  GameTooltip:AddDoubleLine("Rajnee Tools", (it.est and "≈+" or "+") .. it.d .. " para tu lista", C.accent[1], C.accent[2], C.accent[3], GREEN[1], GREEN[2], GREEN[3])
+  if it.d > 0 then GameTooltip:AddDoubleLine("Rajnee Tools", (it.est and "~+" or "+") .. it.d .. " para tu lista", C.accent[1], C.accent[2], C.accent[3], GREEN[1], GREEN[2], GREEN[3]) end
+  if e.tier then GameTooltip:AddLine("Pieza de tier que te falta", 0.75, 0.5, 1) end
   GameTooltip:AddLine("Cae de: " .. it.boss .. " (" .. it.dun .. ")", 0.85, 0.85, 0.85, true)
   if it.role == "later" then GameTooltip:AddLine("Objeto de nivel 60.", 0.7, 0.7, 0.7) end
+
   if it.note ~= "" then GameTooltip:AddLine(it.note, 1, 0.82, 0.4, true) end
   GameTooltip:AddLine(e.own and "Clic derecho: ya no lo tengo" or "Clic derecho: marcar que ya lo tengo", 0.5, 0.5, 0.5)
   GameTooltip:Show()
@@ -180,8 +196,11 @@ local function refresh()
       end
       r.icon:SetIcon(ic); r.icon:SetDesaturated(e.own)
       r.name:SetText(e.it.name)
-      r.boss:SetText(e.it.slot .. "  ·  " .. e.it.boss .. (e.it.role == "later" and "  ·  a 60" or ""))
-      if e.own then r.d:SetText("|cff8a8075✓|r"); r:SetAlpha(0.5)
+      local qc = e.tier and TIERC or BLUE
+      r.name:SetTextColor(qc[1], qc[2], qc[3])
+      r.boss:SetText(e.it.slot .. "  ·  " .. e.it.boss .. (e.tier and "  ·  |cffb380fftier|r" or "") .. (e.it.role == "later" and "  ·  a 60" or ""))
+      if e.own then r.d:SetText("|TInterface\\RaidFrame\\ReadyCheck-Ready:13:13|t"); r:SetAlpha(0.5)
+      elseif e.it.d == 0 then r.d:SetText("|cffb380ffT0|r"); r:SetAlpha(1)
       else r.d:SetText((e.it.est and "≈+" or "+") .. string.format("%.1f", e.it.d)); r:SetAlpha(1) end
       r:Show(); y = y + 33
     end

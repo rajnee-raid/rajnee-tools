@@ -1,4 +1,2 @@
-- Módulos públicos y «solo Rajnee»: Grimorio, Mazmorras y el Planificador solo aparecen en personajes llamados Rajnee. Los compañeros ven QuestBolsa, Despensa, Tier, Vender o desencantar y Moonwells.
-- Nuevo (solo Rajnee): Planificador de profesiones. Al abrir Sastrería o Encantamiento, ventana con pasos, materiales (bolsas + banco), recetas y oro total hasta 300. /plan
-- El banco se recuerda entre sesiones para todos los módulos.
-- Compañeros: botón de Tier en el panel de personaje.
+- Mazmorras: las piezas de tier que te faltan aparecen en morado en su mazmorra, con el jefe que las suelta.
+- Arreglados los caracteres que salían como cuadraditos (marca de «la tienes», la estrella de la Despensa y las flechas del planificador).

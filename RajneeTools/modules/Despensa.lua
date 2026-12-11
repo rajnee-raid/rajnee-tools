@@ -248,7 +248,7 @@ refreshInner = function()
           r.eff:SetText(e.it[4] .. (e.it[7] and ("  ·  " .. e.it[7]) or ""))
           r.price:SetText(UI.Money(e.p, 12) or "|cff6f665csin precio|r")
           local best = k == 1 and e.m and e.m > 0
-          r.metric:SetText(sec.key == "none" and "" or ((best and "|cffffd24a★|r " or "") .. fmt(e.m)))
+          r.metric:SetText(sec.key == "none" and "" or ((best and "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_1:12:12|t " or "") .. fmt(e.m)))
           r.metric:SetTextColor(best and 1 or C.gold[1], best and 0.85 or C.gold[2], best and 0.45 or C.gold[3])
           if e.all > 0 then
             r.pill:Show(); r.none:Hide(); r.stripe:Show()
