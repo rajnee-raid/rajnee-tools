@@ -328,15 +328,14 @@ end
 paintTab = function()
   if not tab then return end
   local on = frame and frame:IsShown() and frame.docked
-  if tab.custom then tab:SetActive(on)
-  else pcall(on and PanelTemplates_SelectTab or PanelTemplates_DeselectTab, tab) end
+  tab:SetActive(on)
 end
 local function placeTab()
   local ah = ahFrame(); if not ah or not tab then return end
   local tabs = ahTabs(ah)
   local ref = _G.AuctionFrameTab1 or (ah.Tabs and ah.Tabs[1]) or tabs[1]
   local y = 2
-  if ref and ref:GetTop() and ah:GetBottom() then y = ref:GetTop() - ah:GetBottom() end
+  if ref and ref:GetTop() and ah:GetBottom() then y = ref:GetTop() - ah:GetBottom() - 4 end
   tab:ClearAllPoints(); tab:SetPoint("TOPRIGHT", ah, "BOTTOMRIGHT", -10, y)
   -- si alguna pestaña llega hasta aquí, me pongo a su derecha
   local left = tab:GetLeft()
@@ -346,21 +345,26 @@ local function placeTab()
 end
 local function makeTab()
   local ah = ahFrame(); if not ah or tab then return end
-  for _, tmpl in ipairs({"PanelTabButtonTemplate", "CharacterFrameTabButtonTemplate"}) do
-    local ok, b = pcall(CreateFrame, "Button", "RajneeDespensaTab", ah, tmpl)
-    if ok and b then tab = b; break end
-  end
-  if tab then
-    tab:SetText("Despensa")
-    pcall(PanelTemplates_TabResize, tab, 0)
-  else
-    tab = UI.Button(ah, "Despensa", 96, 24, 12); tab.custom = true
+  -- botón propio con forma de pestaña: sin plantillas de Blizzard ni nombre de pestaña,
+  -- para no meterse en el sistema de pestañas de la subasta (ni en el de Auctionator)
+  tab = CreateFrame("Button", nil, ah)
+  tab:SetSize(108, 28)
+  tab:SetFrameLevel((ah:GetFrameLevel() or 1) + 5)
+  tab.bg = UI.Solid(tab, "BACKGROUND", C.bg, 0.96); tab.bg:SetAllPoints()
+  UI.Border(tab, C.line)
+  tab.top = UI.Solid(tab, "ARTWORK", C.accent, 1); tab.top:SetHeight(2); tab.top:SetPoint("TOPLEFT", 1, -1); tab.top:SetPoint("TOPRIGHT", -1, -1)
+  tab.ic = UI.Icon(tab, 18); tab.ic:SetPoint("LEFT", 7, 0); tab.ic:SetIcon("Interface\\Icons\\INV_Potion_41")
+  tab.text = UI.Text(tab, 12, true); tab.text:SetPoint("LEFT", tab.ic, "RIGHT", 6, 0); tab.text:SetText("Despensa")
+  local hl = tab:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 1, 1, 0.06)
+  tab.custom = true
+  tab.SetActive = function(self, on)
+    self.top:SetShown(on)
+    self.text:SetTextColor(on and 1 or C.text[1], on and 1 or C.text[2], on and 1 or C.text[3])
   end
   tab:SetScript("OnClick", function() toggle(ah); paintTab() end)
   tab:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText("Despensa", 1, 1, 1); GameTooltip:AddLine("Tus consumibles con precio y rendimiento por oro.", 0.8, 0.8, 0.8, true); GameTooltip:Show() end)
   tab:SetScript("OnLeave", function() GameTooltip:Hide() end)
-  tab:SetScript("OnShow", nil)
-  tab:Show()
+  tab:SetActive(false)
 end
 
 local ev = CreateFrame("Frame")
@@ -371,9 +375,9 @@ ev:RegisterEvent("BAG_UPDATE_DELAYED")
 local pend = false
 ev:SetScript("OnEvent", function(_, e)
   if e == "AUCTION_HOUSE_SHOW" then
-    makeTab()
-    C_Timer.After(0.2, function() placeTab(); paintTab() end) -- tras las pestañas de Auctionator
-    C_Timer.After(1.5, placeTab)
+    -- después de que Auctionator monte sus pestañas
+    C_Timer.After(0.5, function() pcall(makeTab); pcall(placeTab); pcall(paintTab) end)
+    C_Timer.After(2, function() pcall(placeTab) end)
     return
   elseif e == "AUCTION_HOUSE_CLOSED" then
     if frame and frame.docked then frame:Hide(); frame.docked = false end

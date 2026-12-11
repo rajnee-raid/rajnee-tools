@@ -258,6 +258,7 @@ local function build()
   local cl = flatButton(foot, "Cerrar", 150, 30); cl:SetPoint("RIGHT", -20, 0); cl:SetScript("OnClick", function() menu:Hide() end)
   local x = CreateFrame("Button", nil, menu, "UIPanelCloseButton"); x:SetPoint("TOPRIGHT", -2, -2)
   RT:Select("home")
+  menu:Hide() -- se crea oculto; ToggleMenu lo abre
 end
 
 function RT:ToggleMenu()

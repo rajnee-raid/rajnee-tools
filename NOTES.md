@@ -1,1 +1,1 @@
-Mismo addon; el zip lleva la versión en el nombre para que WowUp la muestre.
+Arreglado: la pestaña de Despensa ya no rompe las pestañas de Auctionator, y el menú /rt se abre a la primera.
