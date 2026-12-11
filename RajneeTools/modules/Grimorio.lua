@@ -11,14 +11,28 @@ local TAG = "|cff9f7fffGrimorio|r"
 local WEIGHTS = {
   frost  = {sp = 1, school = "Frost",  int = 0.35, spi = 0.30, sta = 0.10, crit = 8, hit = 9, mp5 = 0.6, dps = 0.8},
   arcane = {sp = 1, school = "Arcane", int = 0.65, spi = 0.20, sta = 0.10, crit = 8, hit = 9, mp5 = 0.7, dps = 0.8},
+  fire   = {sp = 1, school = "Fire",   int = 0.45, spi = 0.20, sta = 0.10, crit = 9, hit = 9, mp5 = 0.6, dps = 0.8},
 }
-local SPEC_ES = {frost = "Escarcha", arcane = "Arcano"}
+local SPEC_ES = {frost = "Escarcha", arcane = "Arcano", fire = "Fuego"}
+local detect
+local lastDetect = 0
+-- nombre para mostrar: Arcano/Fuego si es un híbrido con 10+ puntos en Fuego
+local function specLabel(sp)
+  if sp == "arcane" and DB and DB.hybrid == "fire" then return "Arcano/Fuego" end
+  if sp == "fire" and DB and DB.hybrid == "arcane" then return "Fuego/Arcano" end
+  return SPEC_ES[sp] or sp
+end
 
 local function weights()
   local sp = DB and DB.spec or "auto"
-  if sp == "auto" then sp = (DB and DB.detected) or "frost" end
+  if sp == "auto" then
+    -- si al entrar los talentos aún no estaban cargados, vuelve a mirar (como mucho cada 15 s)
+    if DB and detect and (not DB.detected or DB.zeroPts) and GetTime and GetTime() - lastDetect > 15 then detect() end
+    sp = (DB and DB.detected) or "arcane"
+  end
   local w = {}
-  for k, v in pairs(WEIGHTS[sp] or WEIGHTS.frost) do w[k] = v end
+  for k, v in pairs(WEIGHTS[sp] or WEIGHTS.arcane) do w[k] = v end
+  if DB and DB.hybrid and DB.hybrid ~= sp then w.school2 = WEIGHTS[DB.hybrid] and WEIGHTS[DB.hybrid].school end
   for k, v in pairs((DB and DB.custom and DB.custom[sp]) or {}) do w[k] = v end
   return w, sp
 end
@@ -105,6 +119,7 @@ local function parse(lines)
 end
 local function value(st, w)
   local v = (st.sp or 0) * w.sp + (st["sch_" .. w.school] or 0) * w.sp
+  if w.school2 then v = v + (st["sch_" .. w.school2] or 0) * w.sp * 0.5 end
   v = v + (st.int or 0) * w.int + (st.spi or 0) * w.spi + (st.sta or 0) * w.sta
   v = v + (st.crit or 0) * w.crit + (st.hit or 0) * w.hit + (st.mp5 or 0) * w.mp5 + (st.wand and (st.dps or 0) * w.dps or 0)
   return v
@@ -172,7 +187,7 @@ local function judge(tt, id, link, lines)
     if loc16 == "INVTYPE_2HWEAPON" then cur = nil end
   end
   tt:AddLine(" ")
-  local head = TAG .. " (" .. SPEC_ES[sp] .. "): valor " .. fmt(mine)
+  local head = TAG .. " (" .. specLabel(sp) .. "): valor " .. fmt(mine)
   if worn then
     tt:AddLine(head .. "  |cffaaaaaa· lo llevas puesto|r")
   elseif cur == nil then
@@ -237,11 +252,22 @@ local function talents()
   end
   return out, pts
 end
-local function detect()
+detect = function()
+  lastDetect = GetTime and GetTime() or 0
   local ok, _, pts = pcall(talents)
   if not ok or not pts then return end
-  if (pts[3] or 0) >= (pts[1] or 0) and (pts[3] or 0) > 0 then DB.detected = "frost"
-  elseif (pts[1] or 0) > 0 then DB.detected = "arcane" end
+  local a, f, fr = pts[1] or 0, pts[2] or 0, pts[3] or 0
+  if a + f + fr == 0 then DB.zeroPts = true; return end -- talentos aún sin cargar: no toco lo detectado
+  DB.zeroPts = nil
+  local best, key = a, "arcane"
+  if f > best then best, key = f, "fire" end
+  if fr > best then best, key = fr, "frost" end
+  DB.detected = key
+  -- híbrido: el segundo árbol con 10 o más puntos (p. ej. Arcano/Fuego)
+  DB.hybrid = nil
+  if key == "arcane" and f >= 10 and f >= fr then DB.hybrid = "fire"
+  elseif key == "fire" and a >= 10 and a >= fr then DB.hybrid = "arcane"
+  elseif key == "frost" and a >= 10 then DB.hybrid = "arcane" end
   eqCache = nil
 end
 
@@ -477,9 +503,11 @@ ev:SetScript("OnEvent", function(_, e, unit, ...)
   if e == "PLAYER_LOGIN" then
     GrimorioDB = GrimorioDB or {}; DB = GrimorioDB
     DB.spec = DB.spec or "auto"
+    if not DB.mig2 then DB.spec = "auto"; DB.mig2 = true end -- vuelve a automático tras añadir Fuego
     detect(); pcall(hookTooltips)
+    C_Timer.After(5, function() detect() end)
     local _, sp = weights()
-    print(TAG .. " cargado · pesos de " .. SPEC_ES[sp] .. " · /grim para exportar, /grim ayuda")
+    print(TAG .. " cargado · pesos de " .. specLabel(sp) .. " · /grim para exportar, /grim ayuda")
   elseif not DB then return
   elseif e == "PLAYER_EQUIPMENT_CHANGED" or (e == "UNIT_INVENTORY_CHANGED" and unit == "player") then eqCache = nil
   elseif e == "PLAYER_TALENT_UPDATE" or e == "CHARACTER_POINTS_CHANGED" or e == "ACTIVE_TALENT_GROUP_CHANGED" then detect()
@@ -513,7 +541,8 @@ SlashCmdList.GRIMORIO = function(msg)
     C_Timer.After(1, snapshot)
   elseif cmd == "escarcha" or cmd == "frost" then DB.spec = "frost"; eqCache = nil; print(TAG .. ": pesos de Escarcha")
   elseif cmd == "arcano" or cmd == "arcane" then DB.spec = "arcane"; eqCache = nil; print(TAG .. ": pesos de Arcano")
-  elseif cmd == "auto" then DB.spec = "auto"; detect(); local _, sp = weights(); print(TAG .. ": spec automática (ahora " .. SPEC_ES[sp] .. ")")
+  elseif cmd == "fuego" or cmd == "fire" then DB.spec = "fire"; eqCache = nil; print(TAG .. ": pesos de Fuego")
+  elseif cmd == "auto" then DB.spec = "auto"; detect(); local _, sp = weights(); print(TAG .. ": spec automática (ahora " .. specLabel(sp) .. ")")
   elseif cmd == "pesos" or cmd == "peso" then
     local w, sp = weights()
     if a ~= "" and b ~= "" and w[a] ~= nil and tonumber((b:gsub(",", "."))) then

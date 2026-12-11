@@ -221,3 +221,28 @@ function UI.Count(id)
   bags = ok1 and bags or 0; all = ok2 and all or bags
   return bags or 0, math.max(all or 0, bags or 0)
 end
+
+-- Nivel de una profesión (por nombre en inglés o español); nil si no la tiene
+function RT:Skill(...)
+  if not (GetNumSkillLines and GetSkillLineInfo) then return nil end
+  local want = {}
+  for i = 1, select("#", ...) do want[(select(i, ...)):lower()] = true end
+  for i = 1, GetNumSkillLines() do
+    local name, isHeader, _, rank = GetSkillLineInfo(i)
+    if name and not isHeader and want[name:lower()] then return rank or 1 end
+  end
+  return nil
+end
+
+-- Precio de subasta de un objeto (Auctionator o TSM), en cobre
+function RT:AHPrice(id, link)
+  if not id then return nil end
+  local A = Auctionator and Auctionator.API and Auctionator.API.v1
+  if A then
+    if link and A.GetAuctionPriceByItemLink then local ok, v = pcall(A.GetAuctionPriceByItemLink, "RajneeTools", link); if ok and v then return v end end
+    if A.GetAuctionPriceByItemID then local ok, v = pcall(A.GetAuctionPriceByItemID, "RajneeTools", id); if ok and v then return v end end
+  end
+  if TSM_API and TSM_API.GetCustomPriceValue then
+    for _, src in ipairs({"dbmarket", "dbminbuyout"}) do local ok, v = pcall(TSM_API.GetCustomPriceValue, src, "i:" .. id); if ok and v then return v end end
+  end
+end

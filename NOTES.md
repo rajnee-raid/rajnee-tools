@@ -1,1 +1,4 @@
-Arreglado: la pestaña de Despensa ya no rompe las pestañas de Auctionator, y el menú /rt se abre a la primera.
+- Nuevo módulo Tier: ventana con tus piezas de conjunto de mazmorra (Magister's / Sorcerer's en el mago, Wildheart / Feralheart en el druida) y dónde están (/tier).
+- Nuevo: una línea en el tooltip que dice si es mejor vender, desencantar o subastar.
+- Nuevo: Moonwells en el mapa si tienes Sastrería.
+- Grimorio: detecta Arcano, Fuego y Escarcha (y los híbridos como Arcano/Fuego) y vuelve a la spec automática.

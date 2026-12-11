@@ -10,9 +10,9 @@ RT:RegisterModule({
     return {
       {type = "button", label = "Exportar ahora", fn = function() if SlashCmdList.GRIMORIO then SlashCmdList.GRIMORIO("") end end},
       {type = "button", label = "Recargar para guardar", fn = function() ReloadUI() end},
-      {type = "choice", label = "Pesos", options = {{"auto", "Automático"}, {"frost", "Escarcha"}, {"arcane", "Arcano"}},
+      {type = "choice", label = "Pesos", options = {{"auto", "Automático"}, {"frost", "Escarcha"}, {"arcane", "Arcano"}, {"fire", "Fuego"}},
         get = function() return GrimorioDB and GrimorioDB.spec or "auto" end,
-        set = function(v) if SlashCmdList.GRIMORIO then SlashCmdList.GRIMORIO(v == "frost" and "escarcha" or v == "arcane" and "arcano" or "auto") end end},
+        set = function(v) if SlashCmdList.GRIMORIO then SlashCmdList.GRIMORIO(v == "frost" and "escarcha" or v == "arcane" and "arcano" or v == "fire" and "fuego" or "auto") end end},
     }
   end,
   note = "La web lee el archivo WTF\\Account\\<cuenta>\\<reino>\\<personaje>\\SavedVariables\\RajneeTools.lua (antes Grimorio.lua).",
@@ -61,4 +61,25 @@ RT:RegisterModule({
     }
   end,
   note = "Solo para el mago: la lista es la de la web del Grimorio (budget).",
+})
+
+RT:RegisterModule({
+  key = "tier", name = "Tier", icon = "Interface\\Icons\\INV_Chest_Cloth_47",
+  tagline = "Qué piezas de tu conjunto de mazmorra (T0 y T0.5) ya tienes",
+  desc = "Ventana con las 8 piezas del conjunto de tu clase: Magister's (T0) y Sorcerer's (T0.5) en el mago, Wildheart y Feralheart en el druida. Te dice si cada una la llevas puesta, está en la mochila o en el banco, o te falta, y de qué jefe cae. Solo cuentan las piezas del conjunto: Magister Cowl, por ejemplo, no. El banco se apunta cada vez que lo abres.",
+  cmds = {{"/tier", "Abrir o cerrar la ventana"}},
+  actions = function() return {{type = "button", label = "Abrir ventana", fn = function() if RT.Tier then RT.Tier.toggle() end end}} end,
+})
+
+RT:RegisterModule({
+  key = "botin", name = "Vender o desencantar", icon = "Interface\\Icons\\INV_Enchant_DustIllusion",
+  tagline = "Una línea en el tooltip: qué da más oro",
+  desc = "En el tooltip de armas y armaduras verdes, azules y moradas añade una sola línea con lo que más oro te da: |cffffffffblanco|r para vender al vendedor, |cffffd100amarillo|r para desencantar y |cff59bfffazul|r para subastar (descontando el 5 % de la subasta). Desencantar solo aparece si tienes Encantamiento, y subastar solo si el objeto no está ligado. El valor de desencantar sale de TSM si lo tienes; si no, de las tablas de desencantar de Classic con los precios de Auctionator.",
+})
+
+RT:RegisterModule({
+  key = "moonwells", name = "Moonwells", icon = "Interface\\Icons\\INV_Fabric_Moonrag_01",
+  tagline = "Los Moonwells para hacer Mooncloth, en el mapa",
+  desc = "Si el personaje tiene Sastrería, marca en el mapa del mundo los Moonwells donde se puede hacer Mooncloth: verde si no hay guardias, naranja si hay bichos hostiles y rojo si es un pueblo de la Alianza. Pasa el ratón por encima para ver el sitio y las coordenadas.",
+  note = "Coordenadas de la guía de Moonwells de WoW Forever (conquestcapped.com).",
 })
