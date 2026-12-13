@@ -1,2 +1,2 @@
-- Teclas: al soltar una macro tuya en una tecla se guarda también su texto, así viaja con Copiar/Pegar y se vuelve a crear si falta.
-- Teclas: arreglado que la macro de montura no se copiaba bien al exportar.
+- Teclas: las teclas con una macro llevan una «M» morada en la esquina.
+- Teclas: la tecla de la izquierda del 1 se muestra como «º» y se asigna también con su nombre de teclado español, que es el que usa el juego.

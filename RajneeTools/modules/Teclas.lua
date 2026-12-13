@@ -127,7 +127,12 @@ local ROWS = {
   {x = 0,  keys = {"SPACE", "BUTTON3", "BUTTON4", "BUTTON5"}},
 }
 local MOVE = {W = true, A = true, S = true, D = true, SPACE = true}
-local LABEL = {BUTTON3 = "Ratón 3", BUTTON4 = "Ratón 4", BUTTON5 = "Ratón 5", SPACE = "Espacio", TAB = "Tab"}
+local LABEL = {BUTTON3 = "Ratón 3", BUTTON4 = "Ratón 4", BUTTON5 = "Ratón 5", SPACE = "Espacio", TAB = "Tab", ["`"] = "º"}
+-- en teclado español la tecla de la izquierda del 1 es «º»; el juego la llama así, no «`»
+local function twin(k) if k:find("`$") then return (k:gsub("`$", "º")) end end
+local _SetBinding, _SetBindingSpell, _SetBindingItem, _SetBindingMacro = SetBinding, SetBindingSpell, SetBindingItem, SetBindingMacro
+local function both(fn) return function(k, ...) local ok = fn(k, ...); local t = k and twin(k); if t then fn(t, ...) end; return ok end end
+local SetBinding, SetBindingSpell, SetBindingItem, SetBindingMacro = both(_SetBinding), both(_SetBindingSpell), both(_SetBindingItem), both(_SetBindingMacro)
 
 local function allKeys()
   local t = {}
@@ -399,6 +404,7 @@ local function capture()
   local prof = {}
   for _, k in ipairs(allKeys()) do
     local a = GetBindingAction(k)
+    if (not a or a == "") and twin(k) then a = GetBindingAction(twin(k)) end
     if a and a ~= "" then
       local n
       local ab = a:match("^ACTIONBUTTON(%d+)$"); if ab then prof[k] = fromAction(tonumber(ab)) end
@@ -550,6 +556,8 @@ local function makeCell(parent)
   b.shade = b:CreateTexture(nil, "ARTWORK", nil, 1); b.shade:SetPoint("TOPLEFT", 4, -4); b.shade:SetSize(22, 13); b.shade:SetColorTexture(0, 0, 0, 0.6)
   b.k = UI.Text(b, 10, true, {1, 1, 1}, "OVERLAY"); b.k:SetPoint("TOPLEFT", 5, -4)
   b.n = UI.Text(b, 9, false, {0.55, 0.5, 0.45}, "OVERLAY"); b.n:SetPoint("CENTER", 0, -6)
+  b.mshade = b:CreateTexture(nil, "ARTWORK", nil, 1); b.mshade:SetPoint("BOTTOMRIGHT", -4, 4); b.mshade:SetSize(13, 13); b.mshade:SetColorTexture(0.45, 0.25, 0.7, 0.9)
+  b.m = UI.Text(b, 10, true, {1, 1, 1}, "OVERLAY"); b.m:SetPoint("CENTER", b.mshade, "CENTER", 0, 0); b.m:SetText("M")
   local hl = b:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 1, 1, 0.12)
   b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   b:RegisterForDrag("LeftButton")
@@ -585,10 +593,11 @@ local function paintCells()
       n = n + 1
       c.icon:SetTexture(entryIcon(e)); c.icon:Show()
       c.icon:SetDesaturated(e.t == "todo")
+      c.m:SetShown(e.t == "macro"); c.mshade:SetShown(e.t == "macro")
       c.n:SetText("")
       if e.t == "todo" then c:SetBorderColor(1, 0.55, 0.2) else c:SetBorderColor(C.accent[1], C.accent[2], C.accent[3]) end
     else
-      c.icon:Hide(); c.n:SetText(blocked and "mover" or "")
+      c.icon:Hide(); c.n:SetText(blocked and "mover" or ""); c.m:Hide(); c.mshade:Hide()
       c:SetBorderColor(C.line[1], C.line[2], C.line[3])
     end
     c:SetAlpha(blocked and not e and 0.45 or 1)
