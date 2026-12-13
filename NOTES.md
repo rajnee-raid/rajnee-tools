@@ -1,1 +1,1 @@
-- Profesiones: cada receta muestra el nivel de profesión con el que se aprende (verde si ya puedes, naranja si aún no), ordenadas de menor a mayor.
+- Mazmorras: quitado Clutch of Andros (ya lo tienes).
