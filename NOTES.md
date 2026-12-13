@@ -1,2 +1,4 @@
-- Teclas: «Ver barras y aplicar» enseña antes cómo quedarán las barras. Barra 1 = sin modificador (de 1 a C), 2 = Shift, 3 = Ctrl, 4 = Alt, 5-6 = lo que no cabe, 7 = consumibles. Las barras 8 y 9 no se tocan nunca.
-- Moonwells: se registran también en HereBeDragons para que OpenMap los dibuje. Nuevo /rt mapa para diagnosticar.
+- Teclas: las barras se leen del propio juego (numeración del modo edición). Barra 1 = sin modificador, 2 = Shift, 3 = Ctrl, 4 = Alt, 5 y 6 = lo que no cabe. Las barras 7, 8 y 9 se dejan vacías y sin teclas.
+- Teclas: perfiles «Talentos 1» y «Talentos 2» según la rama de talentos; se marca cuál es la actual y se elige sola al cambiar de rama.
+- Menú más grande; los módulos con ventana (Teclas, Despensa, Tier, QuestBolsa, Planificador) se abren dentro del menú.
+- /rt mapa: más información para integrar los Moonwells con OpenMap.

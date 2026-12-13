@@ -218,45 +218,86 @@ end
 -------------------------------------------------------------------------------
 -- Aplicar: atajos de teclado y, si quieres, también en las barras
 -------------------------------------------------------------------------------
--- Barras tal y como las numera el modo edición: 1 principal … 7. Las 8 y 9 no se tocan nunca.
-local BARS = {
-  {slot = 1,   bind = "ACTIONBUTTON",          name = "Barra 1 (principal)", rule = "sin modificador"},
-  {slot = 61,  bind = "MULTIACTIONBAR1BUTTON", name = "Barra 2",             rule = "Shift"},
-  {slot = 49,  bind = "MULTIACTIONBAR2BUTTON", name = "Barra 3",             rule = "Ctrl"},
-  {slot = 25,  bind = "MULTIACTIONBAR3BUTTON", name = "Barra 4",             rule = "Alt"},
-  {slot = 37,  bind = "MULTIACTIONBAR4BUTTON", name = "Barra 5",             rule = "lo que no cabe"},
-  {slot = 145, bind = "MULTIACTIONBAR5BUTTON", name = "Barra 6",             rule = "lo que no cabe"},
-  {slot = 157, bind = "MULTIACTIONBAR6BUTTON", name = "Barra 7",             rule = "consumibles"},
+-- Barras tal y como las numera el modo edición. Se leen de los propios marcos del juego
+-- (cada barra sabe qué número es); si no se puede, se usa la numeración habitual.
+local BAR_FRAMES = {"MainActionBar", "MainMenuBar", "MultiBarBottomLeft", "MultiBarBottomRight", "MultiBarRight", "MultiBarLeft", "MultiBar5", "MultiBar6", "MultiBar7", "MultiBar8"}
+local FALLBACK = {
+  [1] = {first = 1, prefix = "ACTIONBUTTON"}, [2] = {first = 61, prefix = "MULTIACTIONBAR1BUTTON"}, [3] = {first = 49, prefix = "MULTIACTIONBAR2BUTTON"},
+  [4] = {first = 25, prefix = "MULTIACTIONBAR3BUTTON"}, [5] = {first = 37, prefix = "MULTIACTIONBAR4BUTTON"}, [6] = {first = 145, prefix = "MULTIACTIONBAR5BUTTON"},
+  [7] = {first = 157, prefix = "MULTIACTIONBAR6BUTTON"}, [8] = {first = 169, prefix = "MULTIACTIONBAR7BUTTON"},
 }
+local RULES = {
+  [1] = "sin modificador", [2] = "Shift", [3] = "Ctrl", [4] = "Alt", [5] = "lo que no cabe", [6] = "lo que no cabe",
+  [7] = "se vacía (consumibles: los pones tú)", [8] = "se vacía (la llenas tú)", [9] = "se vacía (la llenas tú)",
+}
+local FILL = {1, 2, 3, 4, 5, 6}        -- barras que rellena el addon
+local CLEAN = {7, 8, 9}                -- barras que deja vacías y sin teclas
+
+local function buttonsOf(f, name)
+  if f.actionButtons and #f.actionButtons > 0 then return f.actionButtons end
+  local t = {}
+  local prefix = (name == "MainMenuBar" or name == "MainActionBar") and "ActionButton" or (name .. "Button")
+  for i = 1, 12 do local b = _G[prefix .. i]; if b then t[#t + 1] = b end end
+  return t
+end
+-- devuelve [número de barra] = {slots = {12 huecos}, cmds = {12 atajos}}
+local function discoverBars()
+  local res = {}
+  for _, name in ipairs(BAR_FRAMES) do
+    local f = _G[name]
+    if f then
+      local isMain = name == "MainMenuBar" or name == "MainActionBar"
+      local idx = isMain and 1 or f.systemIndex
+      if idx and not res[idx] then
+        local btns = buttonsOf(f, name)
+        local slots, cmds = {}, {}
+        for i, b in ipairs(btns) do
+          if isMain then slots[i], cmds[i] = i, "ACTIONBUTTON" .. i
+          else
+            slots[i] = b.action or (b.GetAttribute and tonumber(b:GetAttribute("action") or ""))
+            cmds[i] = b.commandName or (b.buttonType and b.GetID and (b.buttonType .. b:GetID())) or (b.GetName and b:GetName() and ("CLICK " .. b:GetName() .. ":LeftButton"))
+          end
+        end
+        if #slots == 12 and slots[1] then res[idx] = {slots = slots, cmds = cmds, frame = name} end
+      end
+    end
+  end
+  for n, fb in pairs(FALLBACK) do
+    if not res[n] then
+      local slots, cmds = {}, {}
+      for i = 1, 12 do slots[i], cmds[i] = fb.first + i - 1, fb.prefix .. i end
+      res[n] = {slots = slots, cmds = cmds, guessed = true}
+    end
+  end
+  return res
+end
+
 -- orden dentro de cada barra: la fila de números primero (la barra 1 empieza en 1 y acaba en C)
 local ORDER = {"1", "2", "3", "4", "5", "6", "Q", "W", "E", "R", "T", "A", "S", "D", "F", "G", "Z", "X", "C", "V", "B", "`", "TAB", "SPACE", "BUTTON3", "BUTTON4", "BUTTON5"}
-local function isCons(e) return e.t == "item" or e.cons or e.n == "RT Gemas" end
 local function short(k) return (k:gsub("SHIFT%-", "S"):gsub("CTRL%-", "C"):gsub("ALT%-", "A"):gsub("BUTTON", "M"):gsub("SPACE", "Esp")) end
 
 -- plan: qué va en cada hueco de cada barra, y qué se queda como atajo directo
 local function planBars(prof)
   local bars = {}
-  for i = 1, #BARS do bars[i] = {} end
-  local direct, cmds, todo = {}, {}, {}
-  local overflow = {}
-  local mods = {"", "SHIFT-", "CTRL-", "ALT-"}
-  local consumables = {}
-  for li, m in ipairs(mods) do
+  for i = 1, 9 do bars[i] = {} end
+  local direct, cmds, todo, overflow = {}, {}, {}, {}
+  for li, m in ipairs({"", "SHIFT-", "CTRL-", "ALT-"}) do
     for _, b in ipairs(ORDER) do
       local k = m .. b
       local e = prof[k]
       if e then
         if e.t == "todo" then todo[#todo + 1] = k
         elseif e.t == "cmd" then cmds[#cmds + 1] = k
-        elseif isCons(e) then consumables[#consumables + 1] = k
         elseif #bars[li] < 12 then bars[li][#bars[li] + 1] = k
         else overflow[#overflow + 1] = k end
       end
     end
   end
-  for _, k in ipairs(consumables) do if #bars[7] < 12 then bars[7][#bars[7] + 1] = k else overflow[#overflow + 1] = k end end
   for _, k in ipairs(overflow) do
-    if #bars[5] < 12 then bars[5][#bars[5] + 1] = k elseif #bars[6] < 12 then bars[6][#bars[6] + 1] = k else direct[#direct + 1] = k end
+    if #bars[5] < 12 then bars[5][#bars[5] + 1] = k
+    elseif #bars[6] < 12 then bars[6][#bars[6] + 1] = k
+    elseif #bars[4] < 12 then bars[4][#bars[4] + 1] = k
+    else direct[#direct + 1] = k end
   end
   return bars, direct, cmds, todo
 end
@@ -277,23 +318,37 @@ local function bindDirect(k, e)
   elseif e.t == "macro" then return SetBindingMacro(k, e.n) end
 end
 
+local function clearSlot(slot) if slot and HasAction(slot) then PickupAction(slot); ClearCursor() end end
+local function unbindCmd(cmd)
+  if not cmd then return end
+  local keys = {GetBindingKey(cmd)}
+  for _, key in ipairs(keys) do SetBinding(key) end
+end
+
 local function apply(prof, withBars)
   if InCombatLockdown() then RT:Print("no se pueden cambiar teclas en combate."); return end
   if not book then scanBook() end
   local done, skipped = 0, {}
   for _, k in ipairs(allKeys()) do local e = prof[k]; if e and e.t ~= "todo" then ensureMacro(e) end end
   if withBars then
-    local bars, direct = planBars(prof)
-    for bi, list in ipairs(bars) do
-      local B = BARS[bi]
-      for i = 1, 12 do
-        local slot, k = B.slot + i - 1, list[i]
-        -- vacío el hueco y pongo lo que toca (los huecos sin plan quedan vacíos para que no se descuadre)
-        if HasAction(slot) then PickupAction(slot); ClearCursor() end
-        if k then
-          local e = prof[k]
-          if pickup(e) then PlaceAction(slot); ClearCursor(); if SetBinding(k, B.bind .. i) then done = done + 1 else skipped[#skipped + 1] = k end
-          elseif bindDirect(k, e) then done = done + 1 else skipped[#skipped + 1] = k .. " (" .. entryName(e) .. ")" end
+    local B = discoverBars()
+    local plan, direct = planBars(prof)
+    -- barras 7, 8 y 9: sin iconos y sin teclas
+    for _, n in ipairs(CLEAN) do
+      local b = B[n]
+      if b then for i = 1, 12 do clearSlot(b.slots[i]); unbindCmd(b.cmds[i]) end end
+    end
+    for _, n in ipairs(FILL) do
+      local b, list = B[n], plan[n]
+      if b then
+        for i = 1, 12 do
+          clearSlot(b.slots[i]); unbindCmd(b.cmds[i])
+          local k = list[i]
+          if k then
+            local e = prof[k]
+            if pickup(e) then PlaceAction(b.slots[i]); ClearCursor(); if SetBinding(k, b.cmds[i]) then done = done + 1 else skipped[#skipped + 1] = k end
+            elseif bindDirect(k, e) then done = done + 1 else skipped[#skipped + 1] = k .. " (" .. entryName(e) .. ")" end
+          end
         end
       end
     end
@@ -334,8 +389,8 @@ local function capture()
     if a and a ~= "" then
       local n
       local ab = a:match("^ACTIONBUTTON(%d+)$"); if ab then prof[k] = fromAction(tonumber(ab)) end
-      for _, b in ipairs(BARS) do
-        n = a:match("^" .. b.bind .. "(%d+)$"); if n and b.bind ~= "ACTIONBUTTON" then prof[k] = fromAction(b.slot + tonumber(n) - 1) end
+      for _, b in pairs(discoverBars()) do
+        for i = 1, 12 do if b.cmds[i] == a and b.slots[i] then prof[k] = fromAction(b.slots[i]) end end
       end
       n = a:match("^CLICK BT4Button(%d+):"); if n then prof[k] = fromAction(tonumber(n)) end
       local sp = a:match("^SPELL (.+)$")
@@ -390,6 +445,36 @@ local function import(str)
     end
   end
   return unesc(name), prof
+end
+
+-------------------------------------------------------------------------------
+-- Ramas de talentos (doble especialización): perfiles «Talentos 1» y «Talentos 2»
+-------------------------------------------------------------------------------
+local function activeGroup()
+  if C_SpecializationInfo and C_SpecializationInfo.GetActiveSpecGroup then local ok, g = pcall(C_SpecializationInfo.GetActiveSpecGroup); if ok and g then return g end end
+  if GetActiveTalentGroup then local ok, g = pcall(GetActiveTalentGroup); if ok and g then return g end end
+  return 1
+end
+-- árbol con más puntos de una rama ("Arcane", "Fire", "Frost"...)
+local function groupTree(g)
+  if not GetTalentTabInfo then return end
+  local best, bestName = -1, nil
+  for t = 1, (GetNumTalentTabs and GetNumTalentTabs() or 3) do
+    local r = {pcall(GetTalentTabInfo, t, false, false, g)}
+    if r[1] then
+      local name, pts
+      if type(r[2]) == "number" then name, pts = r[3], r[6] else name, pts = r[2], r[4] end
+      pts = tonumber(pts) or 0
+      if pts > best then best, bestName = pts, name end
+    end
+  end
+  return best > 0 and bestName or nil
+end
+local function groupLabel(name)
+  local n = tonumber((name or ""):match("^Talentos (%d)$"))
+  if not n then return name end
+  local tree = groupTree(n)
+  return name .. (tree and (" · " .. tree) or "") .. (n == activeGroup() and " (actual)" or "")
 end
 
 -------------------------------------------------------------------------------
@@ -555,12 +640,12 @@ local function paintProfiles()
     if not b then b = UI.Button(win.profBar, "", 90, 22, 11); win.profBtns[i] = b
       b:SetScript("OnClick", function(self) current = self.name; CDB.keyProfile = current; refresh() end)
     end
-    b.name = name; b:SetText(name)
+    b.name = name; b:SetText(groupLabel(name))
     local w = math.max(70, (b.text:GetStringWidth() or 60) + 20); b:SetWidth(w)
     b:ClearAllPoints(); b:SetPoint("LEFT", x, 0); x = x + w + 4
     b:SetActive(name == current); b:Show()
   end
-  win.title:SetText("Teclas" .. (current and ("  ·  " .. current) or ""))
+  win.title:SetText("Teclas" .. (current and ("  ·  " .. groupLabel(current)) or ""))
 end
 
 refresh = function()
@@ -573,7 +658,7 @@ local share
 local function shareBox(text, isImport)
   if not share then
     share = UI.Window("RajneeKeysShare", 520, 220, {title = "Copiar / pegar perfil", icon = RT.media .. "icon"})
-    share:SetFrameStrata("DIALOG")
+    share:SetFrameStrata("FULLSCREEN_DIALOG")
     local sf = CreateFrame("ScrollFrame", nil, share.body, "UIPanelScrollFrameTemplate")
     sf:SetPoint("TOPLEFT", 10, -10); sf:SetPoint("BOTTOMRIGHT", -30, 44)
     local eb = CreateFrame("EditBox", nil, sf); eb:SetMultiLine(true); eb:SetAutoFocus(false); eb:SetWidth(470)
@@ -600,17 +685,18 @@ end
 local preview
 local function showPreview()
   local p = prof(); if not p then return end
+  local NB = 9
   if not preview then
-    preview = UI.Window("RajneeBarsPreview", 12 * 38 + 190, 7 * 46 + 38 + 150, {title = "Así quedarán tus barras", icon = "Interface\\Icons\\INV_Misc_Key_03"})
-    preview:SetFrameStrata("DIALOG")
+    preview = UI.Window("RajneeBarsPreview", 12 * 38 + 230, NB * 44 + 38 + 140, {title = "Así quedarán tus barras", icon = "Interface\\Icons\\INV_Misc_Key_03"})
+    preview:SetFrameStrata("FULLSCREEN_DIALOG")
     preview.rows = {}
-    for bi, B in ipairs(BARS) do
-      local r = CreateFrame("Frame", nil, preview.body); r:SetSize(12 * 38 + 170, 42); r:SetPoint("TOPLEFT", 10, -8 - (bi - 1) * 46)
-      r.n = UI.Text(r, 12, true, {1, 1, 1}); r.n:SetPoint("TOPLEFT", 0, -6); r.n:SetText(B.name)
-      r.r = UI.Text(r, 10, false, C.dim); r.r:SetPoint("TOPLEFT", r.n, "BOTTOMLEFT", 0, -2); r.r:SetText(B.rule)
+    for bi = 1, NB do
+      local r = CreateFrame("Frame", nil, preview.body); r:SetSize(12 * 38 + 210, 40); r:SetPoint("TOPLEFT", 10, -8 - (bi - 1) * 44)
+      r.n = UI.Text(r, 12, true, {1, 1, 1}); r.n:SetPoint("TOPLEFT", 0, -4); r.n:SetText(bi == 1 and "Barra 1 (principal)" or ("Barra " .. bi))
+      r.r = UI.Text(r, 10, false, C.dim); r.r:SetPoint("TOPLEFT", r.n, "BOTTOMLEFT", 0, -2); r.r:SetWidth(180); r.r:SetText(RULES[bi])
       r.cells = {}
       for i = 1, 12 do
-        local c = CreateFrame("Frame", nil, r); c:SetSize(36, 36); c:SetPoint("LEFT", 150 + (i - 1) * 38, 0)
+        local c = CreateFrame("Frame", nil, r); c:SetSize(36, 36); c:SetPoint("LEFT", 190 + (i - 1) * 38, 0)
         UI.Solid(c, "BACKGROUND", {0.12, 0.10, 0.09}, 1):SetAllPoints(); UI.Border(c, C.line)
         c.ic = c:CreateTexture(nil, "ARTWORK"); c.ic:SetPoint("TOPLEFT", 2, -2); c.ic:SetPoint("BOTTOMRIGHT", -2, 2); c.ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
         c.k = UI.Text(c, 10, true, {1, 1, 1}, "OVERLAY"); c.k:SetPoint("TOPRIGHT", -2, -2); c.k:SetJustifyH("RIGHT")
@@ -621,14 +707,16 @@ local function showPreview()
       end
       preview.rows[bi] = r
     end
-    preview.info = UI.Text(preview.body, 11, false, C.dim); preview.info:SetPoint("TOPLEFT", 10, -8 - 7 * 46 - 4); preview.info:SetPoint("RIGHT", -10, 0); preview.info:SetWordWrap(true)
+    preview.info = UI.Text(preview.body, 11, false, C.dim); preview.info:SetPoint("TOPLEFT", 10, -8 - NB * 44 - 4); preview.info:SetPoint("RIGHT", -10, 0); preview.info:SetWordWrap(true)
     local ok = UI.Button(preview.body, "Aplicar así", 140, 26, 12); ok:SetPoint("BOTTOMRIGHT", -10, 10); ok:SetActive(true)
     ok:SetScript("OnClick", function() preview:Hide(); apply(prof(), true) end)
     local no = UI.Button(preview.body, "Cancelar", 100, 26, 12); no:SetPoint("RIGHT", ok, "LEFT", -6, 0)
     no:SetScript("OnClick", function() preview:Hide() end)
   end
   local bars, direct, cmds, todo = planBars(p)
+  local B = discoverBars()
   for bi, r in ipairs(preview.rows) do
+    r:SetAlpha(B[bi] and 1 or 0.4)
     for i, c in ipairs(r.cells) do
       local k = bars[bi][i]
       c.key, c.what = k, k and entryName(p[k])
@@ -636,11 +724,13 @@ local function showPreview()
     end
   end
   local function list(t) local o = {}; for _, k in ipairs(t) do o[#o + 1] = short(k) end; return table.concat(o, ", ") end
+  local guessed = false; for n = 1, 9 do if B[n] and B[n].guessed then guessed = true end end
   preview.info:SetText(
-    "|cffffffffBarras 8 y 9:|r no se tocan.  ·  Los huecos vacíos de las barras 1-7 se vacían.\n" ..
+    "|cffffffffBarras 7, 8 y 9:|r se quedan vacías y sin teclas, para que pongas tú lo que quieras.\n" ..
     (#cmds > 0 and ("|cffffffffAtajos sin barra|r (comandos): " .. list(cmds) .. "\n") or "") ..
     (#direct > 0 and ("|cffffffffNo caben en barras|r (atajo directo): " .. list(direct) .. "\n") or "") ..
-    (#todo > 0 and ("|cffe0a070Pendientes|r (no se aplican): " .. list(todo)) or ""))
+    (#todo > 0 and ("|cffe0a070Pendientes|r (no se aplican): " .. list(todo) .. "\n") or "") ..
+    (guessed and "|cff8a8075Alguna barra no se ha podido leer del juego y se usa la numeración habitual.|r" or ""))
   preview:Show()
 end
 
@@ -717,7 +807,7 @@ local function build()
   local function fb(label, w, tip, fn) local b = UI.Button(ft, label, w, 26, 12); b.tip = tip; b:SetScript("OnClick", fn); return b end
   local apb = fb("Aplicar teclas", 130, "Pone tus atajos de teclado como en el perfil", function() if prof() then StaticPopup_Show("RAJNEE_KEYS_APPLY", current, "", false) end end)
   apb:SetPoint("RIGHT", -10, 0); apb:SetActive(true)
-  local apbars = fb("Ver barras y aplicar", 150, "Te enseña cómo quedarán las barras 1-7 (la 8 y la 9 no se tocan) antes de aplicarlo", function()
+  local apbars = fb("Ver barras y aplicar", 150, "Te enseña cómo quedarán las barras antes de aplicarlo (la 7, la 8 y la 9 se vacían)", function()
     if prof() then showPreview() end end)
   apbars:SetPoint("RIGHT", apb, "LEFT", -6, 0)
   local ex = fb("Copiar", 80, "Saca el perfil como texto para pegarlo a otro", function() if prof() then shareBox(export(current, prof()), false) end end)
@@ -742,21 +832,47 @@ SlashCmdList.RAJNEEKEYS = toggle
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("SPELLS_CHANGED")
 ev:RegisterEvent("UPDATE_MACROS")
-ev:SetScript("OnEvent", function() book = nil; if win and win:IsShown() then scanBook(); paintList(); refresh() end end)
+pcall(ev.RegisterEvent, ev, "ACTIVE_TALENT_GROUP_CHANGED")
+pcall(ev.RegisterEvent, ev, "PLAYER_TALENT_UPDATE")
+ev:SetScript("OnEvent", function(_, e)
+  if e == "ACTIVE_TALENT_GROUP_CHANGED" then
+    local n = "Talentos " .. activeGroup()
+    if DB.profiles[n] then current = n; CDB.keyProfile = n end
+  end
+  book = nil; if win and win:IsShown() then scanBook(); paintList(); refresh() end
+end)
 
 RajneeToolsDB.keys = RajneeToolsDB.keys or {profiles = {}, order = {}}
 DB = RajneeToolsDB.keys
 RajneeCharDB = RajneeCharDB or {}
 CDB = RajneeCharDB
 -- tus perfiles de la web del Grimorio, la primera vez (solo Rajnee)
+local function copy(t) local o = {}; for k, e in pairs(t) do local c = {}; for a, b in pairs(e) do c[a] = b end; o[k] = c end; return o end
 if RT.IsRajnee() and not DB.seeded then
   DB.seeded = true
   for _, name in ipairs({"Arcano", "Escarcha"}) do
-    if not DB.profiles[name] then
-      local p = {}; for k, e in pairs(DEFAULTS[name]) do local c = {}; for a, b in pairs(e) do c[a] = b end; p[k] = c end
-      DB.profiles[name] = p; DB.order[#DB.order + 1] = name
-    end
+    if not DB.profiles[name] then DB.profiles[name] = copy(DEFAULTS[name]); DB.order[#DB.order + 1] = name end
   end
 end
-current = CDB.keyProfile and DB.profiles[CDB.keyProfile] and CDB.keyProfile or DB.order[1]
+-- «Arcano»/«Escarcha» pasan a «Talentos 1»/«Talentos 2» según qué árbol tenga cada rama
+local function migrateGroups()
+  if DB.groupsMig or not (DB.profiles.Arcano and DB.profiles.Escarcha) then return end
+  local t1, t2 = groupTree(1), groupTree(2)
+  if not t1 and not t2 then return end -- talentos aún sin cargar: lo intento más tarde
+  local frost1 = t1 and t1:find("Frost") or (t1 and t1:find("Escarcha"))
+  local frost2 = t2 and (t2:find("Frost") or t2:find("Escarcha"))
+  local g1, g2 = "Arcano", "Escarcha"
+  if frost1 or (not t1 and not frost2) then g1, g2 = "Escarcha", "Arcano" end
+  DB.profiles["Talentos 1"], DB.profiles["Talentos 2"] = DB.profiles[g1], DB.profiles[g2]
+  DB.profiles.Arcano, DB.profiles.Escarcha = nil, nil
+  for i, n in ipairs(DB.order) do if n == g1 then DB.order[i] = "Talentos 1" elseif n == g2 then DB.order[i] = "Talentos 2" end end
+  table.sort(DB.order, function(a, b) return a < b end)
+  DB.groupsMig = true
+  current = "Talentos " .. activeGroup(); CDB.keyProfile = current
+  if win and win:IsShown() then refresh() end
+end
+local mig = CreateFrame("Frame")
+mig:RegisterEvent("PLAYER_ENTERING_WORLD")
+mig:SetScript("OnEvent", function() C_Timer.After(3, function() pcall(migrateGroups) end) end)
+current = (DB.profiles["Talentos " .. activeGroup()] and ("Talentos " .. activeGroup())) or (CDB.keyProfile and DB.profiles[CDB.keyProfile] and CDB.keyProfile) or DB.order[1]
 end)

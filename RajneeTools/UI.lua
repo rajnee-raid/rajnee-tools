@@ -1,10 +1,10 @@
 -- Rajnee Tools · menú principal (inspirado en EllesmereUI: barra lateral con logo y módulos, panel a la derecha)
 local RT = RajneeTools
 local C = RT.C
-local W, H, SIDE = 860, 560, 230
+local W, H, SIDE = 1340, 760, 230
 
 local menu, sideItems, content, selected = nil, {}, nil, "home"
-local scroller
+local scroller, holder, embedded
 
 local function tex(parent, layer, r, g, b, a)
   local t = parent:CreateTexture(nil, layer or "BACKGROUND"); t:SetColorTexture(r, g, b, a or 1); return t
@@ -215,7 +215,41 @@ function RT:RefreshSide()
   end
 end
 
+-- devuelve la ventana del módulo a su sitio
+function RT:RestoreEmbedded()
+  local f = embedded; if not f then return end
+  embedded = nil
+  f:Hide(); f:SetParent(UIParent); f:SetFrameStrata(f.origStrata or "HIGH")
+  if f.close then f.close:Show() end
+  f.docked = false
+  f:ClearAllPoints()
+  local p = f.dbpos and f.dbpos.pos
+  if p then f:SetPoint(p[1], UIParent, p[2], p[3], p[4]) else f:SetPoint("CENTER") end
+  if holder then holder:Hide() end
+  if scroller then scroller:Show() end
+end
+
+-- abre la ventana de un módulo dentro del menú, a la derecha de la barra lateral
+-- (si el menú está cerrado, se abre como ventana normal)
+function RT:OpenHere(frameName, opener, force)
+  if not (menu and menu:IsShown()) then opener(); return end
+  local key = selected
+  self:RestoreEmbedded()
+  local f = _G[frameName]
+  if force or not (f and f:IsShown()) then opener() end
+  f = _G[frameName]; if not f then return end
+  f.origStrata = f.origStrata or f:GetFrameStrata()
+  f:SetParent(holder); f:SetFrameStrata(menu:GetFrameStrata()); f:SetFrameLevel(menu:GetFrameLevel() + 10)
+  f:ClearAllPoints(); f:SetPoint("TOPLEFT", holder, "TOPLEFT", 12, -12)
+  f.docked = true
+  if f.close then f.close:Hide() end
+  f:Show(); scroller:Hide(); holder:Show()
+  embedded = f
+  selected = key; self:RefreshSide()
+end
+
 function RT:Select(key)
+  self:RestoreEmbedded()
   selected = key
   local y = (key == "home") and showHome() or showModule(key)
   content:SetHeight(math.max(1, -(y or -400) + 16))
@@ -225,7 +259,7 @@ end
 
 local function build()
   menu = CreateFrame("Frame", "RajneeToolsMenu", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
-  menu:SetSize(W, H); menu:SetPoint("CENTER"); menu:SetFrameStrata("DIALOG"); menu:SetToplevel(true)
+  menu:SetSize(W, H); menu:SetPoint("CENTER"); menu:SetFrameStrata("HIGH"); menu:SetToplevel(true)
   menu:SetMovable(true); menu:EnableMouse(true); menu:RegisterForDrag("LeftButton"); menu:SetClampedToScreen(true)
   menu:SetScript("OnDragStart", menu.StartMoving); menu:SetScript("OnDragStop", menu.StopMovingOrSizing)
   if menu.SetBackdrop then
@@ -259,6 +293,11 @@ local function build()
   scroller:SetPoint("TOPLEFT", side, "TOPRIGHT", 0, 0); scroller:SetPoint("BOTTOMRIGHT", -1, 57)
   content = scroller.child
   content:SetWidth(W - SIDE - 10)
+  -- donde se abren los módulos con ventana propia (Teclas, Despensa, Tier…)
+  holder = CreateFrame("Frame", nil, menu)
+  holder:SetPoint("TOPLEFT", side, "TOPRIGHT", 0, 0); holder:SetPoint("BOTTOMRIGHT", -1, 57)
+  holder:Hide()
+  menu:HookScript("OnHide", function() RT:RestoreEmbedded() end)
   -- pie
   local foot = CreateFrame("Frame", nil, menu); foot:SetPoint("BOTTOMLEFT", side, "BOTTOMRIGHT", 0, 0); foot:SetPoint("BOTTOMRIGHT", -1, 1); foot:SetHeight(56)
   local fl = tex(foot, "ARTWORK", C.line[1], C.line[2], C.line[3]); fl:SetHeight(1); fl:SetPoint("TOPLEFT"); fl:SetPoint("TOPRIGHT")

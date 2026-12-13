@@ -209,6 +209,20 @@ local function debug()
     names[#names + 1] = table.concat(chain, " < ")
   end
   RT:Print("bajo el ratón: " .. (#names > 0 and table.concat(names, " | ") or "nada"))
+  -- librerías de pines cargadas
+  local libs = {}
+  if type(LibStub) == "table" and LibStub.libs then for name in pairs(LibStub.libs) do if name:find("Dragon") or name:find("Pin") or name:find("Map") then libs[#libs + 1] = name end end end
+  RT:Print("librerías: " .. (#libs > 0 and table.concat(libs, ", ") or "ninguna"))
+  -- qué ofrece OpenMap a otros addons (para poder dibujar en su mapa)
+  local found = {}
+  for k, v in pairs(_G) do
+    if type(k) == "string" and (k:find("^OpenMap") or k:find("^OM_") or k:find("^OPENMAP")) then
+      local sub = {}
+      if type(v) == "table" then for kk, vv in pairs(v) do if type(kk) == "string" and (kk:find("[Pp]in") or kk:find("[Ii]con") or kk:find("[Pp]rovider") or kk:find("[Ll]ayer") or kk:find("API") or kk:find("[Rr]egister")) then sub[#sub + 1] = kk .. "(" .. type(vv):sub(1, 1) .. ")" end end end
+      found[#found + 1] = k .. ":" .. type(v):sub(1, 3) .. (#sub > 0 and (" [" .. table.concat(sub, " ") .. "]") or "")
+    end
+  end
+  RT:Print("OpenMap: " .. (#found > 0 and table.concat(found, " · ") or "no encuentro nada global"))
 end
 
 RT.Moonwells = {refresh = update, debug = debug}

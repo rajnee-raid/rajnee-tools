@@ -166,6 +166,7 @@ function UI.Window(name, w, h, opts)
       if opts.db then local p, _, rp, px, py = f:GetPoint(); opts.db.pos = {p, rp, px, py} end
     end)
   end
+  f.dbpos = opts.db
   if opts.db and opts.db.pos then local p = opts.db.pos; f:SetPoint(p[1], UIParent, p[2], p[3], p[4]) elseif not opts.noPoint then f:SetPoint("CENTER") end
   if name and opts.esc ~= false then tinsert(UISpecialFrames, name) end
   f:Hide()

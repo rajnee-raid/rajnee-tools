@@ -27,7 +27,7 @@ RT:RegisterModule({
   cmds = {{"/qb", "Abrir o cerrar el panel"}, {"/qb auto", "Abrirlo al abrir las bolsas si hay algo que tirar"}, {"/qb reset", "Recolocar la ventana"}},
   actions = function()
     return {
-      {type = "button", label = "Abrir panel", fn = function() if RT.QB then RT.QB.toggle() end end},
+      {type = "button", label = "Abrir", fn = function() if RT.QB then RT:OpenHere("QuestBolsaFrame", RT.QB.toggle) end end},
       {type = "toggle", label = "Abrir solo al abrir las bolsas (si hay algo que tirar)",
         get = function() return QuestBolsaDB and QuestBolsaDB.auto end,
         set = function(v) if QuestBolsaDB then QuestBolsaDB.auto = v end end},
@@ -42,7 +42,7 @@ RT:RegisterModule({
   cmds = {{"/desp", "Abrir o cerrar la ventana"}, {"/desp reset", "Recolocar la ventana"}},
   actions = function()
     return {
-      {type = "button", label = "Abrir Despensa", fn = function() if SlashCmdList.DESPENSA then SlashCmdList.DESPENSA("") end end},
+      {type = "button", label = "Abrir", fn = function() if SlashCmdList.DESPENSA then RT:OpenHere("DespensaFrame", function() SlashCmdList.DESPENSA("") end) end end},
       {type = "choice", label = "Pesos", options = {{"frost", "Escarcha"}, {"arcane", "Arcano"}, {"fire", "Fuego"}},
         get = function() return DespensaDB and DespensaDB.spec or "frost" end,
         set = function(v) if DespensaDB then DespensaDB.spec = v; if Despensa_Refresh then Despensa_Refresh() end end end},
@@ -70,7 +70,7 @@ RT:RegisterModule({
   tagline = "Qué piezas de tu conjunto de mazmorra (T0 y T0.5) ya tienes",
   desc = "Ventana con las 8 piezas del conjunto de tu clase: Magister's (T0) y Sorcerer's (T0.5) en el mago, Wildheart y Feralheart en el druida. Te dice si cada una la llevas puesta, está en la mochila o en el banco, o te falta, y de qué jefe cae. Solo cuentan las piezas del conjunto: Magister Cowl, por ejemplo, no. El banco se apunta cada vez que lo abres.",
   cmds = {{"/tier", "Abrir o cerrar la ventana"}},
-  actions = function() return {{type = "button", label = "Abrir ventana", fn = function() if RT.Tier then RT.Tier.toggle() end end}} end,
+  actions = function() return {{type = "button", label = "Abrir", fn = function() if RT.Tier then RT:OpenHere("RajneeTierFrame", RT.Tier.toggle) end end}} end,
 })
 
 RT:RegisterModule({
@@ -92,8 +92,8 @@ RT:RegisterModule({
   desc = "Al abrir Sastrería o Encantamiento aparece una ventana al lado con los pasos que te quedan, los materiales que necesitas, cuántos tienes entre bolsas y banco y cuántos te faltan, las recetas por comprar y el oro total. Sastrería: 60 Runecloth Shoulders para 280-300 (el Runecloth suelto cuenta como Bolts). Encantamiento: la guía de wow-professions para Forever, con todas las recetas de Annora en Uldaman.",
   cmds = {{"/plan sastreria", "Ver el plan sin abrir la profesión"}, {"/plan encantamiento", "Ídem para Encantamiento"}},
   actions = function() return {
-    {type = "button", label = "Plan de Sastrería", fn = function() SlashCmdList.RAJNEEPLAN("sastreria") end},
-    {type = "button", label = "Plan de Encantamiento", fn = function() SlashCmdList.RAJNEEPLAN("encantamiento") end},
+    {type = "button", label = "Plan de Sastrería", fn = function() RT:OpenHere("RajneePlanFrame", function() SlashCmdList.RAJNEEPLAN("sastreria") end, true) end},
+    {type = "button", label = "Plan de Encantamiento", fn = function() RT:OpenHere("RajneePlanFrame", function() SlashCmdList.RAJNEEPLAN("encantamiento") end, true) end},
   } end,
   note = "Los reactivos se leen de la propia receta cuando abres la profesión, y los precios de las recetas de Annora cuando abres su entrenador. Abre el banco una vez para contar lo que guardas.",
 })
@@ -103,6 +103,6 @@ RT:RegisterModule({
   tagline = "Perfiles de teclas por spec, con teclado y copiar/pegar",
   desc = "Una ventana con un teclado (sin modificador, Shift, Ctrl y Alt) que enseña qué hace cada tecla en tu perfil. Arrastra hechizos o macros de la lista (o de tu libro de hechizos, barras o bolsas) a una tecla; clic derecho para vaciarla. «Aplicar teclas» pone tus atajos como en el perfil; «Aplicar + barras» además coloca cada cosa en tus barras de acción. «Copiar» y «Pegar» pasan perfiles como texto. «Capturar mis teclas» crea un perfil con lo que tienes puesto.",
   cmds = {{"/teclas", "Abrir o cerrar la ventana"}},
-  actions = function() return {{type = "button", label = "Abrir ventana", fn = function() if RT.Keys then RT.Keys.toggle() end end}} end,
+  actions = function() return {{type = "button", label = "Abrir", fn = function() if RT.Keys then RT:OpenHere("RajneeKeysFrame", RT.Keys.toggle) end end}} end,
   note = "Los druidas con teclas distintas por forma aún no están soportados: el perfil es el mismo en todas las formas.",
 })
