@@ -137,6 +137,15 @@ local FORMULAS = {
 }
 local CAT = {favor = "MERCHANT'S FAVOR", rep = "REPUTACIÓN Y TIENDAS", drop = "DROPS", unknown = "SIN FUENTE CONOCIDA", raid = "BANDA"}
 local CAT_ORDER = {"favor", "rep", "drop", "unknown", "raid"}
+local CAT_SHORT = {favor = "Favor", rep = "Reputación", drop = "Drop", unknown = "Sin fuente", raid = "Banda"}
+local CAT_COL = {favor = {0.93, 0.75, 0.35}, rep = {0.45, 0.75, 1}, drop = {0.55, 0.85, 0.5}, unknown = {0.6, 0.57, 0.52}, raid = {0.8, 0.5, 1}}
+local SLOTS = {{"2H Weapon", "Arma a dos manos"}, {"Weapon", "Arma"}, {"Off Hand", "Mano izquierda"}, {"Shield", "Escudo"}, {"Necklace", "Cuello"},
+  {"Cloak", "Capa"}, {"Chest", "Pecho"}, {"Bracer", "Muñecas"}, {"Gloves", "Manos"}, {"Boots", "Pies"}}
+local function slotOf(name)
+  local s = name:match("^Enchant (.-) %- ")
+  for i, sl in ipairs(SLOTS) do if s == sl[1] then return i, sl[2] end end
+  return #SLOTS + 1, "Aceites"
+end
 local function norm(n)
   n = (n or ""):lower():gsub("^formula: ", ""):gsub("^enchant ", ""):gsub("%s*[%-–]%s*", "-"):gsub("%s+", " ")
   return n
@@ -439,7 +448,7 @@ local function renderFormulas()
     r.tip = nil; r.skipKey = nil; r.cb:Hide(); r:SetAlpha(1); r.icon:Hide(); r.c:SetText("")
     r.h:SetShown(head); r.a:SetShown(not head); r.b:SetShown(not head); r.c:SetShown(not head)
     r.bg:SetColorTexture(1, 1, 1, head and 0 or ((i % 2 == 0) and 0.02 or 0))
-    r:SetHeight(head and 24 or 34); y = y + (head and 26 or 35)
+    r:SetHeight(head and 26 or 34); y = y + (head and 28 or 35)
     if not head then
       r.a:ClearAllPoints(); r.a:SetPoint("TOPLEFT", 12, -4); r.a:SetPoint("RIGHT", r, "RIGHT", -10, 0)
       r.b:ClearAllPoints(); r.b:SetPoint("TOPLEFT", r.a, "BOTTOMLEFT", 0, -2); r.b:SetPoint("RIGHT", r, "RIGHT", -10, 0); r.b:SetJustifyH("LEFT")
@@ -448,33 +457,52 @@ local function renderFormulas()
     r:Show()
     return r
   end
-  local missing, owned = 0, 0
-  for _, cat in ipairs(CAT_ORDER) do
-    if cat ~= "raid" or showRaid then
-      local list = {}
-      for _, f in ipairs(FORMULAS) do
-        if f[4] == cat and (f[5] or not mageOnly) then
-          if known[norm(f[1])] then owned = owned + 1 else list[#list + 1] = f end
-        end
-      end
-      if #list > 0 then
-        local h = row(true); h.h:SetText(CAT[cat] .. "  ·  " .. #list)
-        for _, f in ipairs(list) do
-          missing = missing + 1
-          local r = row(false)
-          r.a:SetText(f[1]:gsub("^Enchant ", "") .. (f[2] and ("  |cff8a8075" .. f[2] .. "|r") or ""))
-          r.b:SetText(f[3])
-          r.tip = function()
-            GameTooltip:SetText(f[1], 1, 1, 1)
-            if f[2] then GameTooltip:AddLine(f[2], 0.8, 0.8, 0.8, true) end
-            GameTooltip:AddLine(f[3], C.accent[1], C.accent[2], C.accent[3], true)
-            if cat == "favor" then GameTooltip:AddLine("Merchant's Favor: Beneris en Durotar Supply and Logistics (The Barrens). Alianza: Alynsia (Redridge).", 0.7, 0.7, 0.7, true) end
-          end
-        end
+  local q = (win.search and win.search:GetText() or ""):lower()
+  local bySlot = DB.groupBy == "slot"
+  -- lo que entra en la lista
+  local list, owned = {}, 0
+  for _, f in ipairs(FORMULAS) do
+    if (f[4] ~= "raid" or showRaid) and (f[5] or not mageOnly) then
+      if known[norm(f[1])] then owned = owned + 1
+      elseif q == "" or (f[1] .. " " .. (f[2] or "") .. " " .. f[3] .. " " .. select(2, slotOf(f[1]))):lower():find(q, 1, true) then
+        list[#list + 1] = f
       end
     end
   end
-  if missing == 0 then local r = row(false); r.a:SetText("|cff66e673Tienes todas las fórmulas de esta lista.|r"); r.b:SetText("") end
+  -- grupos
+  local groups, order = {}, {}
+  for _, f in ipairs(list) do
+    local key, label, col
+    if bySlot then local si, sl = slotOf(f[1]); key, label, col = si, sl, C.accent
+    else for k, c in ipairs(CAT_ORDER) do if c == f[4] then key = k end end; label, col = CAT[f[4]], CAT_COL[f[4]] end
+    if not groups[key] then groups[key] = {label = label, col = col, items = {}}; order[#order + 1] = key end
+    table.insert(groups[key].items, f)
+  end
+  table.sort(order)
+  local missing = #list
+  for gi, key in ipairs(order) do
+    local g = groups[key]
+    if gi > 1 then y = y + 8 end
+    local h = row(true)
+    h.h:SetText(g.label:upper() .. "  |cff8a8075·  " .. #g.items .. "|r")
+    h.h:SetTextColor(g.col[1], g.col[2], g.col[3])
+    h.bg:SetColorTexture(g.col[1], g.col[2], g.col[3], 0.12)
+    for _, f in ipairs(g.items) do
+      local r = row(false)
+      local name = f[1]:gsub("^Enchant ", "")
+      if bySlot then name = name:gsub("^.- %- ", "") end
+      r.a:SetText(name .. (f[2] and ("  |cff8a8075" .. f[2] .. "|r") or ""))
+      local cc = CAT_COL[f[4]]
+      r.b:SetText(bySlot and (("|cff%02x%02x%02x%s|r  ·  %s"):format(math.floor(cc[1] * 255), math.floor(cc[2] * 255), math.floor(cc[3] * 255), CAT_SHORT[f[4]], f[3])) or f[3])
+      r.tip = function()
+        GameTooltip:SetText(f[1], 1, 1, 1)
+        if f[2] then GameTooltip:AddLine(f[2], 0.8, 0.8, 0.8, true) end
+        GameTooltip:AddLine(f[3], C.accent[1], C.accent[2], C.accent[3], true)
+        if f[4] == "favor" then GameTooltip:AddLine("Merchant's Favor: Beneris en Durotar Supply and Logistics (The Barrens). Alianza: Alynsia (Redridge).", 0.7, 0.7, 0.7, true) end
+      end
+    end
+  end
+  if missing == 0 then local r = row(false); r.a:SetText(q ~= "" and "Nada coincide con la búsqueda." or "|cff66e673Tienes todas las fórmulas de esta lista.|r"); r.b:SetText("") end
   for j = i + 1, #pool do pool[j]:Hide() end
   content:SetHeight(math.max(1, y)); scroll.Update()
   win.title:SetText("Encantamiento  ·  fórmulas")
@@ -492,6 +520,8 @@ local function setTab(tab)
   for _, b in ipairs(win.formBtns) do b:SetShown(f) end
   win.mageBtn:SetText(DB.mageOnly ~= false and "Solo mago: sí" or "Solo mago: no")
   win.raidBtn:SetText(DB.showRaid and "Banda: sí" or "Banda: no")
+  win.groupBtn:SetText(DB.groupBy == "slot" and "Agrupar: hueco" or "Agrupar: fuente")
+  scroll:ClearAllPoints(); scroll:SetPoint("TOPLEFT", 0, f and -112 or -84); scroll:SetPoint("BOTTOMRIGHT", 0, 24)
 end
 
 local function refresh()
@@ -555,7 +585,16 @@ local function build()
   win.mageBtn:SetScript("OnClick", function() DB.mageOnly = DB.mageOnly == false; refresh() end)
   win.raidBtn = UI.Button(hd, "Banda: no", 80, 20, 10); win.raidBtn:SetPoint("RIGHT", win.mageBtn, "LEFT", -6, 0)
   win.raidBtn:SetScript("OnClick", function() DB.showRaid = not DB.showRaid or nil; refresh() end)
-  win.formBtns = {win.mageBtn, win.raidBtn}
+  local fb = CreateFrame("Frame", nil, win.body); fb:SetPoint("TOPLEFT", 0, -82); fb:SetPoint("TOPRIGHT", 0, -82); fb:SetHeight(28)
+  win.search = CreateFrame("EditBox", nil, fb, "InputBoxTemplate"); win.search:SetSize(220, 20); win.search:SetPoint("LEFT", 14, 0); win.search:SetAutoFocus(false)
+  local ph = UI.Text(win.search, 11, false, C.dim); ph:SetPoint("LEFT", 2, 0); ph:SetText("Buscar (nombre, efecto, sitio)…")
+  win.search:SetScript("OnTextChanged", function(self) ph:SetShown(self:GetText() == ""); refresh() end)
+  win.search:SetScript("OnEscapePressed", function(self) self:SetText(""); self:ClearFocus() end)
+  win.search:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+  win.groupBtn = UI.Button(fb, "Agrupar: fuente", 130, 20, 10); win.groupBtn:SetPoint("RIGHT", -10, 0)
+  win.groupBtn:SetScript("OnClick", function() DB.groupBy = DB.groupBy ~= "slot" and "slot" or nil; refresh() end)
+  win.fbar = fb
+  win.formBtns = {win.mageBtn, win.raidBtn, fb}
   win.foot = UI.Footer(win, 24)
   scroll = UI.Scroll(win.body)
   scroll:SetPoint("TOPLEFT", 0, -84); scroll:SetPoint("BOTTOMRIGHT", 0, 24)

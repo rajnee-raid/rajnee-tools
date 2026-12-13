@@ -1,2 +1,1 @@
-- Profesiones: pestaña «Fórmulas» con las fórmulas de Encantamiento de nivel alto que aún no tienes y dónde se consiguen, con filtro «Solo mago» y opción de incluir las de banda. Al abrir Encantamiento a 300 se abre esta pestaña; a 300 en Sastrería ya no se abre nada.
-- Tier: cada paso de la cadena de la T0.5 explica mucho más (NPC y coordenadas, dónde farmear cada cosa, grupo recomendado, costes y consejos).
+- Fórmulas: secciones bien separadas y con color por forma de conseguirlas, buscador, y botón para agrupar por fuente o por hueco que encanta.
