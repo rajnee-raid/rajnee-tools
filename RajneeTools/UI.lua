@@ -4,6 +4,7 @@ local C = RT.C
 local W, H, SIDE = 860, 560, 230
 
 local menu, sideItems, content, selected = nil, {}, nil, "home"
+local scroller
 
 local function tex(parent, layer, r, g, b, a)
   local t = parent:CreateTexture(nil, layer or "BACKGROUND"); t:SetColorTexture(r, g, b, a or 1); return t
@@ -89,7 +90,7 @@ local function showHome()
   local y = section("Módulos", -116)
   for _, key in ipairs(RT:List()) do
     local m = RT.modules[key]
-    local f = row(y, 52)
+    local f = row(y, 44)
     local i = f:CreateTexture(nil, "ARTWORK"); i:SetTexture(m.icon); i:SetSize(34, 34); i:SetPoint("LEFT", 10, 0); i:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     local n = font(f, "GameFontNormal", C.text[1], C.text[2], C.text[3]); n:SetPoint("TOPLEFT", 54, -9); n:SetText(m.name)
     local d = font(f, "GameFontHighlightSmall", C.dim[1], C.dim[2], C.dim[3]); d:SetPoint("TOPLEFT", n, "BOTTOMLEFT", 0, -4); d:SetText(m.tagline)
@@ -98,7 +99,7 @@ local function showHome()
     else st:SetText("Apagado"); st:SetTextColor(C.dim[1], C.dim[2], C.dim[3]) end
     local b = keep(flatButton(f, "Abrir", 90, 26)); b:SetParent(f); b:SetPoint("RIGHT", -10, 0)
     b:SetScript("OnClick", function() RT:Select(key) end)
-    y = y - 58
+    y = y - 48
   end
   y = section("General", y - 8)
   local f = row(y, 40)
@@ -108,6 +109,7 @@ local function showHome()
   local f2 = row(y - 46, 40)
   local l2 = font(f2, "GameFontHighlightSmall", C.dim[1], C.dim[2], C.dim[3]); l2:SetPoint("LEFT", 12, 0)
   l2:SetText("/rt abre este menú · clic en el icono del minimapa · clic derecho: objetos de quest")
+  return y - 46 - 40
 end
 
 local function showModule(key)
@@ -177,7 +179,9 @@ local function showModule(key)
   if m.note then
     local nf = keep(CreateFrame("Frame", nil, content)); nf:SetPoint("TOPLEFT", 28, y - 6); nf:SetPoint("TOPRIGHT", -28, y - 6); nf:SetHeight(30)
     local nt = font(nf, "GameFontHighlightSmall", C.dim[1], C.dim[2], C.dim[3]); nt:SetPoint("TOPLEFT"); nt:SetPoint("TOPRIGHT"); nt:SetJustifyH("LEFT"); nt:SetText(m.note)
+    y = y - 40
   end
+  return y
 end
 
 -------------------------------------------------------------------------------
@@ -213,7 +217,9 @@ end
 
 function RT:Select(key)
   selected = key
-  if key == "home" then showHome() else showModule(key) end
+  local y = (key == "home") and showHome() or showModule(key)
+  content:SetHeight(math.max(1, -(y or -400) + 16))
+  scroller:SetVerticalScroll(0); scroller.Update()
   self:RefreshSide()
 end
 
@@ -249,8 +255,10 @@ local function build()
   local ver = font(side, "GameFontDisableSmall"); ver:SetPoint("BOTTOMLEFT", 16, 12); ver:SetText("v" .. RT.version .. " · WoW Forever")
 
   -- zona de contenido
-  content = CreateFrame("Frame", nil, menu)
-  content:SetPoint("TOPLEFT", side, "TOPRIGHT", 0, 0); content:SetPoint("BOTTOMRIGHT", -1, 56)
+  scroller = RT.UI.Scroll(menu)
+  scroller:SetPoint("TOPLEFT", side, "TOPRIGHT", 0, 0); scroller:SetPoint("BOTTOMRIGHT", -1, 57)
+  content = scroller.child
+  content:SetWidth(W - SIDE - 10)
   -- pie
   local foot = CreateFrame("Frame", nil, menu); foot:SetPoint("BOTTOMLEFT", side, "BOTTOMRIGHT", 0, 0); foot:SetPoint("BOTTOMRIGHT", -1, 1); foot:SetHeight(56)
   local fl = tex(foot, "ARTWORK", C.line[1], C.line[2], C.line[3]); fl:SetHeight(1); fl:SetPoint("TOPLEFT"); fl:SetPoint("TOPRIGHT")

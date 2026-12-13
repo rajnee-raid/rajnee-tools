@@ -1,2 +1,1 @@
-- Nuevo módulo Teclas (/teclas): perfiles de teclas por spec con un teclado visual (sin modificador, Shift, Ctrl, Alt). Arrastra hechizos y macros a las teclas, aplica el perfil (atajos y, si quieres, barras), captura tus teclas actuales y copia/pega perfiles como texto. Rajnee trae ya los perfiles Arcano y Escarcha.
-- Moonwells: los iconos del mapa se dibujan en la capa de puntos de interés, para que el ratón funcione con OpenMap.
+- Menú /rt: el contenido tiene scroll y ya no se sale de la ventana; filas de módulos más compactas.
