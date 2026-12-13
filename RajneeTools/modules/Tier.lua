@@ -33,36 +33,37 @@ local CLASSQ = {
   DRUID = {earnest = {8905, 8913}, just = {8926, 8927}, parting = {8951, 9016}, best = {8999, 9007}},
 }
 local STAGES = {"Muñecas", "Cintura y manos", "Anthion · pies, piernas y hombros", "Valthalak · cabeza y pecho"}
+-- dinero total aproximado: 20 g + 40 g (destilador) + 40 g (vara) + unos 127 g (Hallowed Brazier)
 local STEPS = {
-  {1, "An Earnest Proposition", cls = "earnest", give = {"Muñecas"}, d = "Entrega la T0 de muñecas, 15 muestras (veneno de Silithus para la Horda, sangre de Winterspring para la Alianza) y 20 g."},
-  {2, "A Supernatural Device", q = {8922, 8923}, d = "Lleva el contenedor sellado a Mux Manascrambler, en Gadgetzan."},
-  {2, "The Ectoplasmic Distiller", q = 8921, d = "Delicate Arcanite Converter, 4 Greater Eternal Essence, 10 Stonescale Oil, 25 Volcanic Ash y 40 g."},
-  {2, "Hunting for Ectoplasm", q = 8924, d = "Con el destilador: 12 Scorched, 12 Frozen y 12 Stable Ectoplasm."},
-  {2, "A Portable Power Source", q = 8925, d = "Magma Core de Magma Lord Bokk, en Burning Steppes."},
-  {2, "A Shifty Merchant", q = 8928, d = "Fel Elemental Rod del diablillo Vi'el, en la cueva de Darkwhisper Gorge (40 g)."},
-  {2, "Return to Deliana / Mokvar", q = {8977, 8978}, d = "Vuelve con el Extra-Dimensional Ghost Revealer."},
-  {2, "Just Compensation", cls = "just", give = {"Cintura", "Manos"}, d = "Entrega la T0 de cintura y de manos."},
-  {3, "In Search of Anthion", q = {8929, 8930}, d = "Usa el Ghost Revealer en la puerta de Stratholme y habla con Anthion Harmon."},
-  {3, "Dead Man's Plea", q = 8945, d = "Rescata a Ysida en Stratholme: llega al Barón en menos de 45 minutos."},
-  {3, "Proof of Life", q = 8946, d = "Lleva el medallón de Ysida a Anthion."},
-  {3, "Anthion's Strange Request", q = 8947, d = "3 Dark Iron Bar, 20 Enchanted Leather, 3 Mooncloth y 4 Cured Rugged Hide."},
-  {3, "Anthion's Old Friend", q = 8948, d = "Lleva el estandarte a Falrin Treeshaper, en Dire Maul."},
-  {3, "Falrin's Vendetta", q = 8949, d = "25 Ogre Warbeads."},
-  {3, "The Instigator's Enchantment", q = 8950, d = "1 Jeering Spectre's Essence, 4 Dark Rune y 8 Large Brilliant Shard."},
-  {3, "The Challenge", q = 9015, d = "Ring of Law (Blackrock Depths): Theldren y sus gladiadores."},
-  {3, "Anthion's Parting Words", cls = "parting", give = {"Pies", "Piernas", "Hombros"}, d = "Entrega la T0 de pies, piernas y hombros."},
-  {4, "Bodley's Unfortunate Fate", q = {8960, 9032}, d = "Busca a Bodley en Blackrock Mountain con el Ghost Revealer."},
-  {4, "Three Kings of Flame", q = 8961, d = "Incendicite, Ember of Emberseer, Ash of Asharell y Hallowed Brazier (120 g, Honrado con Argent Dawn)."},
-  {4, "Components of Importance", any = {8962, 8963, 8964, 8965}, d = "Uno de los cuatro componentes que pide Bodley."},
-  {4, "The Left Piece of Lord Valthalak's Amulet", any = {8966, 8967, 8968, 8969}, d = "Invoca y mata al espíritu que toca."},
-  {4, "I See Alcaz Island In Your Future...", q = 8970, d = "20 Bloodkelp."},
-  {4, "More Components of Importance", any = {8985, 8986, 8987, 8988}, d = "Otro de los cuatro componentes."},
-  {4, "The Right Piece of Lord Valthalak's Amulet", any = {8989, 8990, 8991, 8992}, d = "Invoca y mata al espíritu que toca."},
-  {4, "Final Preparations", q = 8994, d = "40 Blackrock Bracers y un Flask of Supreme Power."},
-  {4, "Mea Culpa, Lord Valthalak", q = 8995, d = "Invoca y mata a Lord Valthalak en UBRS y usa el amuleto en su cuerpo."},
-  {4, "Return to Bodley", q = 8996, d = "Devuélvele el Brazier of Beckoning."},
-  {4, "Back to the Beginning", q = {8997, 8998}, d = "Vuelve con Deliana o Mokvar."},
-  {4, "Saving the Best for Last", cls = "best", give = {"Cabeza", "Pecho"}, d = "Entrega la T0 de cabeza y de pecho."},
+  {1, "An Earnest Proposition", cls = "earnest", give = {"Muñecas"}, d = "Mokvar, Valley of Wisdom en Orgrimmar (35.0, 38.3); Deliana en Ironforge. Entrega la T0 de muñecas, 15 Silithus Venom Samples (arañas y escorpiones de Silithus; Alianza: sangre de Winterspring) y 20 g. Guarda una T0 aparte si la quieres para transfiguración: cada entrega gasta la pieza."},
+  {2, "A Supernatural Device", q = {8922, 8923}, d = "Lleva el Sealed Venom Container a Mux Manascrambler, Gadgetzan, Tanaris (52.4, 27.2)."},
+  {2, "The Ectoplasmic Distiller", q = 8921, d = "Mux pide Delicate Arcanite Converter, 4 Greater Eternal Essence, 10 Stonescale Oil, 25 Volcanic Ash (charcos de lava de Burning Steppes, hacia 45, 42) y 40 g. El conversor lleva una Arcanite Bar (cooldown de Alquimia o subasta)."},
+  {2, "Hunting for Ectoplasm", q = 8924, d = "Solo. Mata fantasmas cerca del destilador (si mueren fuera de rango no cuentan). 12 Scorched (Tortured Druid y Tortured Sentinel, Silithus), 12 Frozen (Anguished y Suffering Highborne, Winterspring) y 12 Stable (fantasmas de Eastern Plaguelands como Death Singer y Hate Shrieker). Compra Goblin Rocket Fuel de sobra a Mux antes de salir."},
+  {2, "A Portable Power Source", q = 8925, d = "Mata a Magma Lord Bokk en Burning Steppes para el Magma Core."},
+  {2, "A Shifty Merchant", q = 8928, d = "Vi'el, el diablillo de Darkwhisper Gorge (Winterspring), te vende la Fel Elemental Rod por 40 g."},
+  {2, "Return to Deliana / Mokvar", q = {8977, 8978}, d = "Vuelve con Mokvar en Orgrimmar con el Extra-Dimensional Ghost Revealer de Mux."},
+  {2, "Just Compensation", cls = "just", give = {"Cintura", "Manos"}, d = "Entrega la T0 de cintura y de manos y elige tu caja del conjunto."},
+  {3, "In Search of Anthion", q = {8929, 8930}, d = "Puerta principal de Stratholme, Eastern Plaguelands (26.1, 11.3). Usa el Ghost Revealer y habla con Anthion Harmon. Ponte Honrado con Argent Dawn antes de la etapa 4."},
+  {3, "Dead Man's Plea", q = 8945, d = "Stratholme no-muertos con grupo que conozca la ruta: el temporizador de 45 minutos empieza en la puerta del Gauntlet. Mata a Baron Rivendare a tiempo para salvar a Ysida; si no, otra run. Ysida te da su Satchel."},
+  {3, "Proof of Life", q = 8946, d = "Lleva el Ysida's Locket a Anthion Harmon."},
+  {3, "Anthion's Strange Request", q = 8947, d = "3 Dark Iron Bar (se funden en la Black Forge de Blackrock Depths), 20 Enchanted Leather, 3 Mooncloth y 4 Cured Rugged Hide. Mooncloth, Cured Rugged Hide y Enchanted Leather tienen cooldown: empieza días antes o compra en subasta."},
+  {3, "Anthion's Old Friend", q = 8948, d = "Biblioteca de Dire Maul (necesitas la Crescent Key). Usa el Incomplete Banner of Provocation en Falrin Treeshaper."},
+  {3, "Falrin's Vendetta", q = 8949, d = "25 Ogre Warbeads: los sueltan los ogros de Dire Maul y Blackrock Spire. Elige Beads of Ogre Might o de Ogre Mojo."},
+  {3, "The Instigator's Enchantment", q = 8950, d = "1 Jeering Spectre's Essence (Dire Maul West), 4 Dark Rune (Scourge de Scholomance y Stratholme) y 8 Large Brilliant Shard (desencantando azules y morados de nivel 56+)."},
+  {3, "The Challenge", q = 9015, d = "Ring of Law, Blackrock Depths. Planta el Banner of Provocation mientras High Justice Grimstone lee la sentencia y saldrá Theldren con sus gladiadores. Mata primero al sanador y aleja la pelea de las gradas. Lleva la parte de arriba del amuleto de Valthalak a Anthion."},
+  {3, "Anthion's Parting Words", cls = "parting", give = {"Pies", "Piernas", "Hombros"}, d = "Entrega la T0 de pies, piernas y hombros (Anthion y luego Mokvar) y elige tu caja."},
+  {4, "Bodley's Unfortunate Fate", q = {8960, 9032}, d = "Blackrock Mountain, junto a la entrada de Blackrock Spire. Usa el Ghost Revealer para ver a Bodley."},
+  {4, "Three Kings of Flame", q = 8961, d = "Incendicite of Incendius (Lord Incendius, Blackrock Depths), Ember of Emberseer (Pyroguard Emberseer, UBRS), Ash of Asharell (Executor Asharell, élite 62 en una cueva del sur de Burning Steppes hacia 74, 66: grupo de 5, la ceniza cae para todos) y un Hallowed Brazier (intendentes de Argent Dawn en Honrado, unos 127 g)."},
+  {4, "Components of Importance", any = {8962, 8963, 8964, 8965}, d = "Un relicario a elegir: Druidical Remains (silítidos de Hive'Regal, Silithus), Starbreeze Village Relic (gigantes Frostmaul, Winterspring), Brilliant Sword of Zealotry (Scarlet Praetorian, Tyr's Hand) o Soul Ashes of the Banished (fantasmas de Purgation Isle, Hillsbrad)."},
+  {4, "The Left Piece of Lord Valthalak's Amulet", any = {8966, 8967, 8968, 8969}, d = "Enciende un Brazier of Beckoning en la sala del jefe (límpiala antes; el invocado pega a todo el grupo): Mor Grayhoof (LBRS, sala de War Master Voone), Isalien (Dire Maul East, sala de Alzzin), Jarien y Sothos (Stratholme escarlata, sala de Balnazzar) o Kormok (Scholomance, sala de Ras Frostwhisper)."},
+  {4, "I See Alcaz Island In Your Future...", q = 8970, d = "Alcaz Island, Dustwallow Marsh: 20 Bloodkelp de los nagas Strashaz."},
+  {4, "More Components of Importance", any = {8985, 8986, 8987, 8988}, d = "Otro relicario de la lista anterior. Elige Bloodkelp Elixir of Dodging o of Resistance."},
+  {4, "The Right Piece of Lord Valthalak's Amulet", any = {8989, 8990, 8991, 8992}, d = "Invoca otra vez a uno de los cuatro jefes y trae la parte derecha."},
+  {4, "Final Preparations", q = 8994, d = "40 Blackrock Bracers (orcos de LBRS y UBRS) y 1 Flask of Supreme Power (Alquimia o subasta; tiene cooldown)."},
+  {4, "Mea Culpa, Lord Valthalak", q = 8995, d = "UBRS con grupo completo, tanque y sanador de verdad. Limpia a The Beast y enciende el brasero en su sala. Salen Spectral Assassins y la Shadow of Lord Valthalak: mátalos rápido y protege al sanador. Usa el amuleto en su cuerpo y devuélvelo al espíritu; si te vas sin hacerlo, hay que invocarlo otra vez."},
+  {4, "Return to Bodley", q = 8996, d = "Bodley te da el Brazier of Invocation (para volver a invocar a los jefes) y su manual."},
+  {4, "Back to the Beginning", q = {8997, 8998}, d = "Vuelve con Mokvar."},
+  {4, "Saving the Best for Last", cls = "best", give = {"Cabeza", "Pecho"}, d = "Entrega la T0 de cabeza y de pecho a Mokvar y elige tu caja. Cuenta para el logro Lord Valthalak Laid to Rest (1 punto Legacy)."},
 }
 
 -- en qué entrega (y paso) sale cada pieza de la T0.5
@@ -366,7 +367,7 @@ local function build()
   local qt = UI.Text(qp, 12, true); qt:SetPoint("TOPLEFT", 12, -8); qt:SetText("Cadena de la T0.5")
   win.qcount = UI.Text(qp, 12, true, C.accent); win.qcount:SetPoint("LEFT", qt, "RIGHT", 8, 0)
   local qs = UI.Text(qp, 10, false, C.dim); qs:SetPoint("TOPLEFT", qt, "BOTTOMLEFT", 0, -2)
-  qs:SetText(((UnitFactionGroup and UnitFactionGroup("player") == "Horde") and "Mokvar, Orgrimmar" or "Deliana, Ironforge") .. " · desde nivel 58")
+  qs:SetText(((UnitFactionGroup and UnitFactionGroup("player") == "Horde") and "Mokvar, Orgrimmar" or "Deliana, Ironforge") .. " · nivel 58 · unos 230 g en total")
   win.qlist = UI.Scroll(qp); win.qlist:SetPoint("TOPLEFT", 4, -44); win.qlist:SetPoint("BOTTOMRIGHT", -2, 4)
   -- debajo: las cuatro entregas de la T0.5
   local wy = -24 - 8 * (RH + 1) - 14

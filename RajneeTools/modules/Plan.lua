@@ -23,7 +23,7 @@ local PLANS = {
     bolts = true, -- Bolt of Runecloth: se puede hacer con Runecloth suelto
   },
   enchanting = {
-    names = {"Enchanting", "Encantamiento"}, title = "Encantamiento", target = 300,
+    names = {"Enchanting", "Encantamiento"}, title = "Encantamiento", target = 300, formulas = true,
     guide = "Guía de wow-professions.com (Forever)",
     steps = {
       {225, 250, 37, "Enchant Gloves - Agility", {{VISION, 1}}},
@@ -55,6 +55,92 @@ local PLANS = {
     },
   },
 }
+
+-------------------------------------------------------------------------------
+-- Fórmulas de Encantamiento de nivel alto (para cuando ya estás a 300)
+-- {nombre de la receta, efecto, dónde, tipo, para mago}
+-- tipo: favor (Merchant's Favor), rep (reputación), drop, unknown (sin fuente conocida), raid
+-- Fuentes: conquestcapped.com (guía de enchants de Forever) y method.gg (aceites de ZG).
+-------------------------------------------------------------------------------
+local FORMULAS = {
+  -- Merchant's Favor: Beneris (Durotar Supply and Logistics, The Barrens) / Alynsia (Redridge)
+  {"Enchant 2H Weapon - Mighty Spell Power", "hasta +55 daño y sanación con hechizos", "Beneris · 240 Favor · Honrado", "favor", true},
+  {"Enchant 2H Weapon - Spellblasting", nil, "Beneris · 240 Favor · Honrado", "favor", true},
+  {"Enchant Bracer - Greater Spellpower", nil, "Beneris · 240 Favor · Honrado", "favor", true},
+  {"Enchant Bracer - Superior Intellect", "+9 Intelecto", "Beneris · 240 Favor · Honrado", "favor", true},
+  {"Enchant Gloves - Arcane Power", nil, "Beneris · 240 Favor · Honrado", "favor", true},
+  {"Enchant Off Hand - Wisdom", nil, "Beneris · 240 Favor · Honrado", "favor", true},
+  {"Enchant 2H Weapon - Mighty Healing Power", "hasta +100 sanación y +34 daño", "Beneris · 240 Favor · Honrado", "favor", false},
+  {"Enchant Bracer - Superior Deflection", "+4 defensa", "Beneris · 240 Favor · Honrado", "favor", false},
+  {"Enchant Cloak - Agility", nil, "Beneris · 240 Favor · Honrado", "favor", false},
+  {"Enchant Gloves - Holy Power", nil, "Beneris · 240 Favor · Honrado", "favor", false},
+  {"Enchant Gloves - Natural Power", "hasta +20 daño de Naturaleza", "Beneris · 240 Favor · Honrado", "favor", false},
+  {"Enchant Gloves - Superior Strength", "+15 Fuerza", "Beneris · 240 Favor · Honrado", "favor", false},
+  {"Enchant Necklace - Spell Power", "hasta +6 daño y sanación", "Beneris · 120 Favor · Amistoso", "favor", true},
+  {"Enchant Necklace - Healing Power", "hasta +11 sanación y +4 daño", "Beneris · 120 Favor · Amistoso", "favor", false},
+  {"Enchant Necklace - Strength", "+5 Fuerza", "Beneris · 120 Favor · Amistoso", "favor", false},
+  {"Enchant Necklace - Agility", "+5 Agilidad", "Beneris · 120 Favor · Amistoso", "favor", false},
+  {"Enchant Necklace - Deflection", "+5 defensa", "Beneris · 120 Favor · Amistoso", "favor", false},
+  {"Enchant Chest - Absorption", "25 % de absorber 50 de daño al recibir golpes", "Beneris · 120 Favor · Amistoso", "favor", false},
+  {"Enchant Weapon - Revelation", "más crítico en el siguiente hechizo tras fallar un crítico", "Beneris · 45 Favor", "favor", true},
+  {"Enchant Weapon - Insight", "a veces dobla tu Espíritu 10 s al lanzar", "Beneris · 45 Favor", "favor", true},
+  {"Enchant Weapon - Recovery", "cura un 5 % al esquivar o parar", "Beneris · 45 Favor", "favor", false},
+  -- reputación y tiendas
+  {"Enchant Weapon - Mighty Intellect", nil, "Lokhtos Darkbargainer · Blackrock Depths · Thorium Brotherhood Reverenciado", "rep", true},
+  {"Enchant Weapon - Mighty Spirit", nil, "Lokhtos Darkbargainer · Blackrock Depths · Thorium Brotherhood Honrado", "rep", true},
+  {"Enchant Bracer - Mana Regeneration", nil, "Intendentes de Argent Dawn (Miranda Breechlock, Light's Hope) · Honrado", "rep", true},
+  {"Enchant Chest - Major Stamina", nil, "Qia · Winterspring", "rep", true},
+  {"Enchant Weapon - Strength", nil, "Lokhtos Darkbargainer · Blackrock Depths · Thorium Brotherhood Amistoso", "rep", false},
+  {"Enchant Weapon - Agility", nil, "Meilosh · Felwood · Timbermaw Hold Honrado", "rep", false},
+  {"Enchant 2H Weapon - Agility", nil, "Meilosh · Felwood · Timbermaw Hold Amistoso", "rep", false},
+  {"Enchant Bracer - Healing", nil, "Intendentes de Argent Dawn · Reverenciado", "rep", false},
+  {"Enchant Cloak - Greater Fire Resistance", nil, "Cenarion Circle · Silithus · Amistoso", "rep", true},
+  {"Enchant Cloak - Greater Nature Resistance", nil, "Cenarion Circle · Silithus · Honrado", "rep", true},
+  -- drops
+  {"Enchant 2H Weapon - Major Intellect", nil, "Crimson Sorcerer · Stratholme", "drop", true},
+  {"Enchant Bracer - Greater Intellect", nil, "Vilebranch Shadowcaster · The Hinterlands", "drop", true},
+  {"Enchant Chest - Major Intellect", nil, "Scarlet Enchanter · Eastern Plaguelands", "drop", true},
+  {"Enchant Chest - Greater Stats", nil, "varios bichos, varias zonas", "drop", true},
+  {"Enchant Bracer - Superior Stamina", nil, "varios bichos, varias zonas", "drop", true},
+  {"Enchant Boots - Greater Stamina", nil, "varios bichos, varias zonas", "drop", true},
+  {"Enchant Boots - Spirit", nil, "varios bichos, varias zonas", "drop", true},
+  {"Enchant Cloak - Greater Resistance", nil, "varios bichos, varias zonas", "drop", true},
+  {"Enchant Boots - Greater Agility", nil, "varios bichos, varias zonas", "drop", false},
+  {"Enchant Weapon - Crusader", nil, "Scarlet Spellbinder · Western Plaguelands", "drop", false},
+  {"Enchant Weapon - Fiery Weapon", nil, "Pyromancer Loregrain · Blackrock Depths", "drop", false},
+  {"Enchant Weapon - Superior Striking", nil, "Spirestone Warlord · Blackrock Spire", "drop", false},
+  {"Enchant 2H Weapon - Superior Impact", nil, "Blackhand Elite · Blackrock Spire", "drop", false},
+  {"Enchant Weapon - Icy Chill", nil, "Anguished Highborne · Winterspring", "drop", false},
+  {"Enchant Weapon - Unholy Weapon", nil, "Thuzadin Shadowcaster · Stratholme", "drop", false},
+  {"Enchant Bracer - Superior Strength", nil, "Deadwind Warlock · Deadwind Pass", "drop", false},
+  {"Enchant Bracer - Superior Agility", "+9 Agilidad", "Thuzadin Acolyte · Stratholme (~6 %)", "drop", false},
+  {"Enchant Gloves - Greater Agility", nil, "Legashi Rogue · Azshara", "drop", false},
+  {"Enchant Gloves - Greater Strength", nil, "Spirestone Mystic · Blackrock Spire", "drop", false},
+  {"Enchant 2H Weapon - Strength", "+25 Fuerza", "Spectral Tutor · Scholomance (~4 %)", "drop", false},
+  {"Enchant Gloves - Lotus Claw", "a veces Death Lotus al recoger hierbas en Mount Hyjal", "Dala Fairmaw · Mount Hyjal · 10 Deadwood Tribal Beads", "rep", false},
+  -- sin fuente conocida todavía
+  {"Enchant Off Hand - Superior Intellect", nil, "fuente aún desconocida", "unknown", true},
+  {"Enchant Off Hand - Excellent Spirit", nil, "fuente aún desconocida", "unknown", true},
+  {"Enchant Weapon - Grand Sorcerer", nil, "fuente aún desconocida", "unknown", true},
+  {"Enchant Shield - Excellent Stamina", nil, "fuente aún desconocida", "unknown", false},
+  {"Enchant Shield - Critical Strike", nil, "fuente aún desconocida", "unknown", false},
+  -- banda
+  {"Brilliant Wizard Oil", nil, "Rin'wosho the Trader · Zul'Gurub", "raid", true},
+  {"Brilliant Mana Oil", nil, "Rin'wosho the Trader · Zul'Gurub", "raid", true},
+  {"Enchant Weapon - Spell Power", nil, "Molten Core", "raid", true},
+  {"Enchant Gloves - Fire Power", nil, "Ahn'Qiraj", "raid", true},
+  {"Enchant Gloves - Frost Power", nil, "Ahn'Qiraj", "raid", true},
+  {"Enchant Gloves - Shadow Power", nil, "Ahn'Qiraj", "raid", false},
+  {"Enchant Weapon - Healing Power", nil, "Molten Core", "raid", false},
+  {"Enchant Gloves - Superior Agility", nil, "Ahn'Qiraj", "raid", false},
+  {"Enchant Gloves - Threat", nil, "Ahn'Qiraj", "raid", false},
+}
+local CAT = {favor = "MERCHANT'S FAVOR", rep = "REPUTACIÓN Y TIENDAS", drop = "DROPS", unknown = "SIN FUENTE CONOCIDA", raid = "BANDA"}
+local CAT_ORDER = {"favor", "rep", "drop", "unknown", "raid"}
+local function norm(n)
+  n = (n or ""):lower():gsub("^formula: ", ""):gsub("^enchant ", ""):gsub("%s*[%-–]%s*", "-"):gsub("%s+", " ")
+  return n
+end
 
 -------------------------------------------------------------------------------
 -- Leer la ventana de profesión abierta: nombre, nivel, recetas conocidas y reactivos
@@ -244,6 +330,7 @@ local function render(key, plan, rank, res)
     r.icon:SetShown(kind == "item"); r.a:SetShown(kind ~= "head"); r.b:SetShown(kind ~= "head"); r.c:SetShown(kind ~= "head"); r.h:SetShown(kind == "head")
     r.a:ClearAllPoints(); r.a:SetPoint("LEFT", kind == "item" and 34 or 12, 0); r.a:SetPoint("RIGHT", r, "RIGHT", -170, 0)
     r.a:SetTextColor(C.text[1], C.text[2], C.text[3]); r.c:SetTextColor(1, 1, 1)
+    r.b:ClearAllPoints(); r.b:SetPoint("RIGHT", -90, 0); r.b:SetJustifyH("RIGHT"); r.b:SetTextColor(C.dim[1], C.dim[2], C.dim[3])
     r.bg:SetColorTexture(1, 1, 1, (i % 2 == 0) and 0.02 or 0)
     r:SetHeight(kind == "head" and 24 or 26)
     y = y + (kind == "head" and 26 or 27)
@@ -337,8 +424,84 @@ local function render(key, plan, rank, res)
   win.res, win.plan = res, plan
 end
 
+-- pestaña Fórmulas: lo que aún no tienes y dónde se consigue
+local function renderFormulas()
+  local known = {}
+  for n in pairs(DB.known.enchanting or {}) do known[norm(n)] = true end
+  for n, t in pairs(DB.trainer) do if t.known then known[norm(n)] = true end end
+  local haveKnown = next(DB.known.enchanting or {}) ~= nil
+  local mageOnly, showRaid = DB.mageOnly ~= false, DB.showRaid
+  local i, y = 0, 0
+  local function row(head)
+    i = i + 1
+    local r = line(i)
+    r:ClearAllPoints(); r:SetPoint("TOPLEFT", 0, -y); r:SetPoint("RIGHT", content, "RIGHT", 0, 0)
+    r.tip = nil; r.skipKey = nil; r.cb:Hide(); r:SetAlpha(1); r.icon:Hide(); r.c:SetText("")
+    r.h:SetShown(head); r.a:SetShown(not head); r.b:SetShown(not head); r.c:SetShown(not head)
+    r.bg:SetColorTexture(1, 1, 1, head and 0 or ((i % 2 == 0) and 0.02 or 0))
+    r:SetHeight(head and 24 or 34); y = y + (head and 26 or 35)
+    if not head then
+      r.a:ClearAllPoints(); r.a:SetPoint("TOPLEFT", 12, -4); r.a:SetPoint("RIGHT", r, "RIGHT", -10, 0)
+      r.b:ClearAllPoints(); r.b:SetPoint("TOPLEFT", r.a, "BOTTOMLEFT", 0, -2); r.b:SetPoint("RIGHT", r, "RIGHT", -10, 0); r.b:SetJustifyH("LEFT")
+      r.a:SetTextColor(C.text[1], C.text[2], C.text[3]); r.b:SetTextColor(C.accent[1], C.accent[2], C.accent[3])
+    end
+    r:Show()
+    return r
+  end
+  local missing, owned = 0, 0
+  for _, cat in ipairs(CAT_ORDER) do
+    if cat ~= "raid" or showRaid then
+      local list = {}
+      for _, f in ipairs(FORMULAS) do
+        if f[4] == cat and (f[5] or not mageOnly) then
+          if known[norm(f[1])] then owned = owned + 1 else list[#list + 1] = f end
+        end
+      end
+      if #list > 0 then
+        local h = row(true); h.h:SetText(CAT[cat] .. "  ·  " .. #list)
+        for _, f in ipairs(list) do
+          missing = missing + 1
+          local r = row(false)
+          r.a:SetText(f[1]:gsub("^Enchant ", "") .. (f[2] and ("  |cff8a8075" .. f[2] .. "|r") or ""))
+          r.b:SetText(f[3])
+          r.tip = function()
+            GameTooltip:SetText(f[1], 1, 1, 1)
+            if f[2] then GameTooltip:AddLine(f[2], 0.8, 0.8, 0.8, true) end
+            GameTooltip:AddLine(f[3], C.accent[1], C.accent[2], C.accent[3], true)
+            if cat == "favor" then GameTooltip:AddLine("Merchant's Favor: Beneris en Durotar Supply and Logistics (The Barrens). Alianza: Alynsia (Redridge).", 0.7, 0.7, 0.7, true) end
+          end
+        end
+      end
+    end
+  end
+  if missing == 0 then local r = row(false); r.a:SetText("|cff66e673Tienes todas las fórmulas de esta lista.|r"); r.b:SetText("") end
+  for j = i + 1, #pool do pool[j]:Hide() end
+  content:SetHeight(math.max(1, y)); scroll.Update()
+  win.title:SetText("Encantamiento  ·  fórmulas")
+  win.lbl:SetText("FÓRMULAS QUE TE FALTAN")
+  win.total:SetText(missing .. (mageOnly and " para mago" or ""))
+  win.split:SetText(owned .. " de la lista ya las tienes" .. (showRaid and "" or "   ·   sin banda"))
+  win.foot.text:SetText(haveKnown and "Lo que sabes se lee al abrir Encantamiento  ·  fuentes: conquestcapped.com, method.gg" or "|cffe0a070Abre Encantamiento una vez para saber qué fórmulas ya tienes|r")
+end
+
+local function setTab(tab)
+  win.tab = tab
+  local f = tab == "formulas"
+  win.tabLevel:SetActive(not f); win.tabForm:SetActive(f)
+  for _, b in ipairs(win.levelBtns) do b:SetShown(not f) end
+  for _, b in ipairs(win.formBtns) do b:SetShown(f) end
+  win.mageBtn:SetText(DB.mageOnly ~= false and "Solo mago: sí" or "Solo mago: no")
+  win.raidBtn:SetText(DB.showRaid and "Banda: sí" or "Banda: no")
+end
+
 local function refresh()
   if not win or not win:IsShown() or not current then return end
+  local hasF = current.plan.formulas
+  win.tabs:SetShown(hasF and true or false)
+  if not hasF then win.tab = "level" end
+  setTab(win.tab or "level")
+  if win.tab == "formulas" then local ok, err = pcall(renderFormulas); if not ok then RT:Print("fórmulas: " .. tostring(err)) end; return end
+  win.lbl:SetText("TE FALTA GASTAR")
   local ok, res = pcall(compute, current.key, current.plan, current.rank, current.kind)
   if ok then pcall(render, current.key, current.plan, current.rank, res) else RT:Print("planificador: " .. tostring(res)) end
 end
@@ -361,9 +524,15 @@ end
 local function build()
   win = UI.Window("RajneePlanFrame", W, 520, {title = "Profesiones", sub = "Lo que te falta para llegar a 300", icon = RT.media .. "icon", db = DB, noPoint = true})
   win:SetPoint("CENTER")
-  local hd = CreateFrame("Frame", nil, win.body); hd:SetPoint("TOPLEFT"); hd:SetPoint("TOPRIGHT"); hd:SetHeight(52)
+  -- pestañas (solo Encantamiento)
+  win.tabs = CreateFrame("Frame", nil, win.body); win.tabs:SetPoint("TOPLEFT"); win.tabs:SetPoint("TOPRIGHT"); win.tabs:SetHeight(26)
+  win.tabLevel = UI.Button(win.tabs, "Subir a 300", 110, 22, 11); win.tabLevel:SetPoint("LEFT", 6, 0)
+  win.tabForm = UI.Button(win.tabs, "Fórmulas", 110, 22, 11); win.tabForm:SetPoint("LEFT", win.tabLevel, "RIGHT", 6, 0)
+  win.tabLevel:SetScript("OnClick", function() win.tab = "level"; refresh() end)
+  win.tabForm:SetScript("OnClick", function() win.tab = "formulas"; refresh() end)
+  local hd = CreateFrame("Frame", nil, win.body); hd:SetPoint("TOPLEFT", 0, -28); hd:SetPoint("TOPRIGHT", 0, -28); hd:SetHeight(52)
   UI.Solid(hd, "BACKGROUND", C.panel, 0.8):SetAllPoints()
-  local l = UI.Text(hd, 10, true, C.dim); l:SetPoint("TOPLEFT", 12, -9); l:SetText("TE FALTA GASTAR")
+  local l = UI.Text(hd, 10, true, C.dim); l:SetPoint("TOPLEFT", 12, -9); l:SetText("TE FALTA GASTAR"); win.lbl = l
   win.total = UI.Text(hd, 20, true, {1, 1, 1}); win.total:SetPoint("TOPLEFT", 12, -22)
   win.split = UI.Text(hd, 10, false, C.dim); win.split:SetPoint("BOTTOMRIGHT", -10, 8); win.split:SetJustifyH("RIGHT")
   local sb = UI.Button(hd, "Lista en Auctionator", 140, 20, 10); sb:SetPoint("TOPRIGHT", -10, -8)
@@ -381,9 +550,15 @@ local function build()
   rb:SetScript("OnClick", function() wipe(skipSet()); refresh() end)
   rb:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText("Volver a marcar todo", 1, 1, 1); GameTooltip:Show() end)
   rb:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  win.levelBtns = {sb, pb, rb}
+  win.mageBtn = UI.Button(hd, "Solo mago: sí", 110, 20, 10); win.mageBtn:SetPoint("TOPRIGHT", -10, -8)
+  win.mageBtn:SetScript("OnClick", function() DB.mageOnly = DB.mageOnly == false; refresh() end)
+  win.raidBtn = UI.Button(hd, "Banda: no", 80, 20, 10); win.raidBtn:SetPoint("RIGHT", win.mageBtn, "LEFT", -6, 0)
+  win.raidBtn:SetScript("OnClick", function() DB.showRaid = not DB.showRaid or nil; refresh() end)
+  win.formBtns = {win.mageBtn, win.raidBtn}
   win.foot = UI.Footer(win, 24)
   scroll = UI.Scroll(win.body)
-  scroll:SetPoint("TOPLEFT", 0, -56); scroll:SetPoint("BOTTOMRIGHT", 0, 24)
+  scroll:SetPoint("TOPLEFT", 0, -84); scroll:SetPoint("BOTTOMRIGHT", 0, 24)
   content = scroll.child; content:SetWidth(W - 10)
   win:SetScript("OnShow", refresh)
 end
@@ -399,7 +574,10 @@ local function onProfession()
   local key, plan = planFor(name)
   if not key then if win and win.auto then win:Hide() end return end
   current = {key = key, plan = plan, rank = rank or 0, kind = kind}
+  local done = (rank or 0) >= plan.target
+  if done and not plan.formulas then if win and win.auto then win:Hide() end return end -- ya a 300 y no hay nada más que enseñar
   if not win then build() end
+  win.tab = done and "formulas" or "level"
   local pf = profFrame()
   win.docked = pf ~= nil
   if pf then win:ClearAllPoints(); win:SetPoint("TOPLEFT", pf, "TOPRIGHT", pf == TradeSkillFrame and -30 or 4, pf == TradeSkillFrame and -12 or 0) end
@@ -447,6 +625,7 @@ SlashCmdList.RAJNEEPLAN = function(msg)
   if rank == 1 then rank = plan.steps[1][1] end
   current = {key = key, plan = plan, rank = rank, kind = nil}
   if not win then build() end
+  win.tab = (plan.formulas and (rank >= plan.target or msg:find("form"))) and "formulas" or "level"
   win.auto = false
   if win.docked then win.docked = false; win:ClearAllPoints(); if DB.pos then win:SetPoint(DB.pos[1], UIParent, DB.pos[2], DB.pos[3], DB.pos[4]) else win:SetPoint("CENTER") end end
   win:Show(); refresh()
