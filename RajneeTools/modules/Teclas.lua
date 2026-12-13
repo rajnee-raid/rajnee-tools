@@ -393,7 +393,7 @@ local function fromAction(slot)
     if b then for rr, sid in pairs(b.ranks) do if sid == id and rr ~= b.top then r = rr end end end
     return {t = "spell", n = name, r = r}
   elseif kind == "item" then return {t = "item", id = id}
-  elseif kind == "macro" then local name = GetMacroInfo(id); return name and {t = "macro", n = name} end
+  elseif kind == "macro" then local name, _, body = GetMacroInfo(id); return name and {t = "macro", n = name, body = body} end
 end
 local function capture()
   local prof = {}
@@ -433,9 +433,9 @@ local function export(name, prof)
       local a, b = "", ""
       if e.t == "spell" then a, b = e.n, e.r or ""
       elseif e.t == "item" then a = e.id
+      elseif e.t == "macro" and e.mount then a, b = e.n, "@mount"
       elseif e.t == "macro" then a, b = e.n, e.body or ""
       elseif e.t == "cmd" then a, b = e.c, e.n or ""
-      elseif e.t == "macro" and e.mount then a, b = e.n, "@mount"
       else a = e.n end
       parts[#parts + 1] = esc(k) .. "^" .. e.t .. "^" .. esc(a) .. "^" .. esc(b)
     end
@@ -521,7 +521,7 @@ local function fromCursor()
     if bk then for rr, sid in pairs(bk.ranks) do if sid == id and rr ~= bk.top then r = rr end end end
     return {t = "spell", n = name, r = r}
   elseif kind == "item" then return {t = "item", id = a}
-  elseif kind == "macro" then local name = GetMacroInfo(a); return name and {t = "macro", n = name} end
+  elseif kind == "macro" then local name, _, body = GetMacroInfo(a); return name and {t = "macro", n = name, body = body} end
 end
 
 local function keyLabel(k) return LABEL[k] or k end
@@ -613,8 +613,8 @@ local function paintList()
   end
   local nm = GetNumMacros and select(1, GetNumMacros()) or 0
   for i = 1, nm + (MAX_ACCOUNT_MACROS and 0 or 0) do
-    local name, icon = GetMacroInfo(i)
-    if name and (f == "" or name:lower():find(f, 1, true)) then items[#items + 1] = {t = "macro", n = name, icon = icon} end
+    local name, icon, body = GetMacroInfo(i)
+    if name and (f == "" or name:lower():find(f, 1, true)) then items[#items + 1] = {t = "macro", n = name, icon = icon, body = body} end
   end
   local y = 0
   for i, it in ipairs(items) do

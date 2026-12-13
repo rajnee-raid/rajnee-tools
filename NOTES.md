@@ -1,5 +1,2 @@
-- Tier: las piezas se reconocen por nombre y hueco, aunque Forever las dé con otro número de objeto (arregla Sorcerer's Bindings sin detectar, en bolsas y banco).
-- Tier: panel con la cadena de la T0.5 (29 pasos en 4 etapas): lo hecho, lo que tienes en el registro y el siguiente paso con lo que pide.
-- Moonwells: bolitas de color en el mapa (verde se puede usar, amarilla con bichos, roja con guardias enemigos).
-- El Planificador ahora se llama Profesiones.
-- F12 abre Rajnee Tools (si F12 estaba libre); se cambia en Atajos > AddOns.
+- Teclas: al soltar una macro tuya en una tecla se guarda también su texto, así viaja con Copiar/Pegar y se vuelve a crear si falta.
+- Teclas: arreglado que la macro de montura no se copiaba bien al exportar.
