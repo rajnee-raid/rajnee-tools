@@ -93,7 +93,7 @@ local function hasTailoring() return RT:Skill("Tailoring", "Sastrería") ~= nil 
 
 local function refresh()
   if not (WorldMapFrame and WorldMapFrame.GetCanvas and WorldMapFrame:IsShown()) then return end
-  for _, b in ipairs(pins) do b:Hide() end
+  for _, b in ipairs(pins) do b:Hide(); b.want = false end
   if not RT:Enabled("moonwells") or not hasTailoring() then return end
   if not zoneID then resolve() end
   local mapID = WorldMapFrame.GetMapID and WorldMapFrame:GetMapID(); if not mapID then return end
@@ -114,6 +114,8 @@ local function refresh()
       b.ring:SetColorTexture(col[1], col[2], col[3], 1)
       b:SetSize(size, size)
       b:ClearAllPoints(); b:SetPoint("CENTER", canvas, "TOPLEFT", x * cw, -y * ch)
+      b:SetFrameLevel((canvas:GetFrameLevel() or 1) + 2000)
+      b.want = true
       b:Show()
     end
   end
@@ -122,7 +124,19 @@ end
 local function hookMap()
   if not WorldMapFrame or WorldMapFrame.rajneeHooked then return end
   WorldMapFrame.rajneeHooked = true
-  local function r() if not HBDP then pcall(refresh) end end
+  local function r() pcall(refresh) end
+  -- OpenMap y otros redibujan el mapa después de abrirlo: vuelvo a colocar los pines si cambia el mapa o su tamaño
+  local watch = CreateFrame("Frame", nil, WorldMapFrame)
+  local acc, last = 0, ""
+  watch:SetScript("OnUpdate", function(_, el)
+    acc = acc + el; if acc < 0.25 then return end; acc = 0
+    local c = WorldMapFrame.GetCanvas and WorldMapFrame:GetCanvas()
+    local id = WorldMapFrame.GetMapID and WorldMapFrame:GetMapID()
+    local sig = tostring(id) .. ":" .. tostring(c and math.floor(c:GetWidth() or 0)) .. ":" .. tostring(WorldMapFrame.GetCanvasScale and WorldMapFrame:GetCanvasScale())
+    local anyHidden = false
+    for _, b in ipairs(pins) do if b.want and not b:IsVisible() then anyHidden = true end end
+    if sig ~= last or anyHidden then last = sig; pcall(refresh) end
+  end)
   WorldMapFrame:HookScript("OnShow", function() update() end)
   if WorldMapFrame.OnMapChanged then hooksecurefunc(WorldMapFrame, "OnMapChanged", r) end
   if WorldMapFrame.OnCanvasScaleChanged then hooksecurefunc(WorldMapFrame, "OnCanvasScaleChanged", r) end
@@ -162,9 +176,6 @@ local function hbdRefresh()
     local zid = zoneID[w[1]]
     if zid then
       hbdPins[i] = hbdPins[i] or {map = newPin(w, 16), mini = newPin(w, 12)}
-      -- nivel de capa de los puntos de interés: por encima de las capas que pone OpenMap, como GatherMate
-      local ok = pcall(HBDP.AddWorldMapIconMap, HBDP, "RajneeMoonwells", hbdPins[i].map, zid, w[2] / 100, w[3] / 100, flag, "PIN_FRAME_LEVEL_AREA_POI")
-      if not ok then pcall(HBDP.AddWorldMapIconMap, HBDP, "RajneeMoonwells", hbdPins[i].map, zid, w[2] / 100, w[3] / 100, flag) end
       if HBDP.AddMinimapIconMap then pcall(HBDP.AddMinimapIconMap, HBDP, "RajneeMoonwells", hbdPins[i].mini, zid, w[2] / 100, w[3] / 100, false, false) end
     end
   end
@@ -173,12 +184,8 @@ end
 
 local function update()
   if not HBDP and LibStub then HBDP = LibStub("HereBeDragons-Pins-2.0", true) end
-  if HBDP then
-    for _, b in ipairs(pins) do b:Hide() end
-    pcall(hbdRefresh)
-  else
-    pcall(refresh)
-  end
+  if HBDP then pcall(hbdRefresh) end -- minimapa
+  pcall(refresh)                      -- mapa del mundo
 end
 
 RT.Moonwells = {refresh = update}

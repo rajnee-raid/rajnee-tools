@@ -351,8 +351,9 @@ end
 -------------------------------------------------------------------------------
 -- Ventana
 -------------------------------------------------------------------------------
-local win, cells, layer, listRows, filter, showRanks = nil, {}, 1, {}, "", false
-local CELL, GAP = 54, 6
+local win, cells, listRows, filter, showRanks = nil, {}, {}, "", false
+local CELL, GAP = 42, 4
+local BLOCK_W, BLOCK_H = 7 * (CELL + GAP) + 70, 5 * (CELL + GAP) + 26
 local current -- nombre del perfil
 
 local function prof() return current and DB.profiles[current] end
@@ -384,7 +385,7 @@ local function keyLabel(k) return LABEL[k] or k end
 local function cellTip(self)
   local e = prof() and prof()[self.key]
   GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-  GameTooltip:SetText(LAYERS[layer][2] .. (layer > 1 and " + " or ": ") .. keyLabel(self.base), 1, 1, 1)
+  GameTooltip:SetText((self.layer > 1 and (LAYERS[self.layer][2] .. " + ") or "") .. keyLabel(self.base), 1, 1, 1)
   if e then
     GameTooltip:AddLine(entryName(e), C.accent[1], C.accent[2], C.accent[3])
     if e.t == "todo" then GameTooltip:AddLine("Pendiente: arrastra aquí el objeto o la macro que uses.", 1, 0.6, 0.3, true) end
@@ -402,8 +403,9 @@ local function makeCell(parent)
   b.bg = UI.Solid(b, "BACKGROUND", {0.12, 0.10, 0.09}, 1); b.bg:SetAllPoints()
   UI.Border(b, C.line)
   b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetPoint("TOPLEFT", 4, -4); b.icon:SetPoint("BOTTOMRIGHT", -4, 4); b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-  b.k = UI.Text(b, 10, true, {1, 1, 1}, "OVERLAY"); b.k:SetPoint("TOPLEFT", 3, -2)
-  b.n = UI.Text(b, 9, false, {1, 1, 1}, "OVERLAY"); b.n:SetPoint("BOTTOMLEFT", 2, 2); b.n:SetPoint("BOTTOMRIGHT", -2, 2); b.n:SetWordWrap(false)
+  b.shade = b:CreateTexture(nil, "ARTWORK", nil, 1); b.shade:SetPoint("TOPLEFT", 4, -4); b.shade:SetSize(22, 13); b.shade:SetColorTexture(0, 0, 0, 0.6)
+  b.k = UI.Text(b, 10, true, {1, 1, 1}, "OVERLAY"); b.k:SetPoint("TOPLEFT", 5, -4)
+  b.n = UI.Text(b, 9, false, {0.55, 0.5, 0.45}, "OVERLAY"); b.n:SetPoint("CENTER", 0, -6)
   local hl = b:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 1, 1, 0.12)
   b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   b:RegisterForDrag("LeftButton")
@@ -428,24 +430,26 @@ end
 
 local function paintCells()
   local p = prof() or {}
-  local mod = LAYERS[layer][1]
+  local n = 0
   for _, c in ipairs(cells) do
-    c.key = mod .. c.base
+    c.key = LAYERS[c.layer][1] .. c.base
     local e = p[c.key]
-    c.k:SetText((keyLabel(c.base):gsub("Ratón ", "R")))
-    local blocked = layer == 1 and MOVE[c.base]
+    c.k:SetText((keyLabel(c.base):gsub("Ratón ", "R"):gsub("Espacio", "Esp")))
+    c.shade:SetWidth(math.max(14, (c.k:GetStringWidth() or 10) + 4))
+    local blocked = c.layer == 1 and MOVE[c.base]
     if e then
+      n = n + 1
       c.icon:SetTexture(entryIcon(e)); c.icon:Show()
       c.icon:SetDesaturated(e.t == "todo")
-      c.n:SetText(entryName(e))
-      c:SetBorderColor(e.t == "todo" and 1 or C.accent[1], e.t == "todo" and 0.55 or C.accent[2], e.t == "todo" and 0.2 or C.accent[3])
+      c.n:SetText("")
+      if e.t == "todo" then c:SetBorderColor(1, 0.55, 0.2) else c:SetBorderColor(C.accent[1], C.accent[2], C.accent[3]) end
     else
-      c.icon:Hide(); c.n:SetText(blocked and "|cff6f665cmover|r" or "")
+      c.icon:Hide(); c.n:SetText(blocked and "mover" or "")
       c:SetBorderColor(C.line[1], C.line[2], C.line[3])
     end
     c:SetAlpha(blocked and not e and 0.45 or 1)
   end
-  for i, t in ipairs(win.tabs) do t:SetActive(i == layer) end
+  win.count:SetText(n .. " teclas asignadas")
 end
 
 local function paintList()
@@ -574,7 +578,7 @@ StaticPopupDialogs.RAJNEE_KEYS_DEL = {
 }
 
 local function build()
-  win = UI.Window("RajneeKeysFrame", 980, 560, {title = "Teclas", sub = "Tus teclas por spec · arrastra hechizos a las teclas", icon = "Interface\\Icons\\INV_Misc_Key_03", db = DB})
+  win = UI.Window("RajneeKeysFrame", 240 + 2 * BLOCK_W + 64, 38 + 44 + 2 * BLOCK_H + 12 + 34 + 44, {title = "Teclas", sub = "Tus teclas por spec · arrastra hechizos a las teclas", icon = "Interface\\Icons\\INV_Misc_Key_03", db = DB})
   -- izquierda: lista de hechizos y macros
   local left = CreateFrame("Frame", nil, win.body); left:SetPoint("TOPLEFT", 0, 0); left:SetPoint("BOTTOMLEFT", 0, 0); left:SetWidth(240)
   UI.Solid(left, "BACKGROUND", {0.08, 0.07, 0.06}, 1):SetAllPoints()
@@ -596,23 +600,26 @@ local function build()
   local cb = UI.Button(right, "Capturar mis teclas", 130, 22, 11); cb:SetPoint("RIGHT", nb, "LEFT", -6, 0)
   cb.tip = "Crea un perfil nuevo con las teclas que tienes puestas ahora"
   cb:SetScript("OnClick", function() StaticPopup_Show("RAJNEE_KEYS_NEW", nil, nil, "capture") end)
-  -- capas
-  win.tabs = {}
-  for i, ly in ipairs(LAYERS) do
-    local t = UI.Button(right, ly[2], 120, 24, 12); t:SetPoint("TOPLEFT", 16 + (i - 1) * 124, -42)
-    t:SetScript("OnClick", function() layer = i; paintCells() end); win.tabs[i] = t
-  end
-  -- teclado
-  local kb = CreateFrame("Frame", nil, right); kb:SetPoint("TOPLEFT", 16, -78); kb:SetSize(700, 5 * (CELL + GAP))
-  for r, row in ipairs(ROWS) do
-    for i, k in ipairs(row.keys) do
-      local c = makeCell(kb); c.base = k
-      c:SetPoint("TOPLEFT", row.x + (i - 1) * (CELL + GAP) + (r == 5 and i > 1 and 40 or 0), -(r - 1) * (CELL + GAP))
-      if k == "SPACE" then c:SetWidth(CELL * 2 + GAP) end
-      cells[#cells + 1] = c
+  -- los cuatro teclados a la vez: sin modificador y Shift arriba, Ctrl y Alt abajo
+  for li, ly in ipairs(LAYERS) do
+    local col, row = (li - 1) % 2, math.floor((li - 1) / 2)
+    local blk = CreateFrame("Frame", nil, right)
+    blk:SetSize(BLOCK_W, BLOCK_H); blk:SetPoint("TOPLEFT", 16 + col * (BLOCK_W + 20), -44 - row * (BLOCK_H + 12))
+    local t = UI.Text(blk, 12, true, li == 1 and {1, 1, 1} or C.accent); t:SetPoint("TOPLEFT", 0, 0); t:SetText(ly[2]:upper())
+    local ln2 = UI.Solid(blk, "ARTWORK", C.line, 1); ln2:SetHeight(1); ln2:SetPoint("TOPLEFT", t, "BOTTOMLEFT", 0, -4); ln2:SetPoint("RIGHT", blk, "RIGHT", -10, 0)
+    for r, rw in ipairs(ROWS) do
+      for i, k in ipairs(rw.keys) do
+        local c = makeCell(blk); c.base, c.layer = k, li
+        local x = math.floor(rw.x * 0.7) + (i - 1) * (CELL + GAP) + (r == 5 and i > 1 and (CELL + GAP + 20) or 0)
+        c:SetPoint("TOPLEFT", x, -22 - (r - 1) * (CELL + GAP))
+        if k == "SPACE" then c:SetWidth(CELL * 2 + GAP) end
+        cells[#cells + 1] = c
+      end
     end
   end
-  win.heldTxt = UI.Text(right, 11, false, C.dim); win.heldTxt:SetPoint("TOPLEFT", kb, "BOTTOMLEFT", 0, -6)
+  local kb = right
+  win.heldTxt = UI.Text(right, 11, false, C.dim); win.heldTxt:SetPoint("BOTTOMLEFT", 16, 52)
+  win.count = UI.Text(right, 11, false, C.dim); win.count:SetPoint("BOTTOMRIGHT", -16, 52); win.count:SetJustifyH("RIGHT")
   -- pie
   local ft = UI.Footer(win, 44)
   local function fb(label, w, tip, fn) local b = UI.Button(ft, label, w, 26, 12); b.tip = tip; b:SetScript("OnClick", fn); return b end

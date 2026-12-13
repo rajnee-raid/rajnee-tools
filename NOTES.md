@@ -1,1 +1,2 @@
-- Menú /rt: el contenido tiene scroll y ya no se sale de la ventana; filas de módulos más compactas.
+- Teclas: ventana rehecha, con los cuatro teclados a la vez (sin modificador, Shift, Ctrl y Alt).
+- Moonwells: en el mapa del mundo se usan siempre los pines propios y se vuelven a colocar si OpenMap redibuja el mapa (HereBeDragons queda solo para el minimapa).
