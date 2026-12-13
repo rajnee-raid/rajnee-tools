@@ -141,6 +141,9 @@ local function newPin(w, sz)
   b.ic = b:CreateTexture(nil, "ARTWORK"); b.ic:SetPoint("TOPLEFT", 2, -2); b.ic:SetPoint("BOTTOMRIGHT", -2, 2)
   b.ic:SetTexture("Interface\\Icons\\INV_Fabric_Moonrag_01"); b.ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
   b.w = w
+  b:EnableMouse(true)
+  if b.SetMouseMotionEnabled then b:SetMouseMotionEnabled(true) end
+  if b.SetPropagateMouseMotion then b:SetPropagateMouseMotion(false) end
   b:SetScript("OnEnter", pinEnter)
   b:SetScript("OnLeave", function() GameTooltip:Hide() end)
   return b
@@ -159,7 +162,9 @@ local function hbdRefresh()
     local zid = zoneID[w[1]]
     if zid then
       hbdPins[i] = hbdPins[i] or {map = newPin(w, 16), mini = newPin(w, 12)}
-      pcall(HBDP.AddWorldMapIconMap, HBDP, "RajneeMoonwells", hbdPins[i].map, zid, w[2] / 100, w[3] / 100, flag)
+      -- nivel de capa de los puntos de interés: por encima de las capas que pone OpenMap, como GatherMate
+      local ok = pcall(HBDP.AddWorldMapIconMap, HBDP, "RajneeMoonwells", hbdPins[i].map, zid, w[2] / 100, w[3] / 100, flag, "PIN_FRAME_LEVEL_AREA_POI")
+      if not ok then pcall(HBDP.AddWorldMapIconMap, HBDP, "RajneeMoonwells", hbdPins[i].map, zid, w[2] / 100, w[3] / 100, flag) end
       if HBDP.AddMinimapIconMap then pcall(HBDP.AddMinimapIconMap, HBDP, "RajneeMoonwells", hbdPins[i].mini, zid, w[2] / 100, w[3] / 100, false, false) end
     end
   end

@@ -97,3 +97,12 @@ RT:RegisterModule({
   } end,
   note = "Los reactivos se leen de la propia receta cuando abres la profesión, y los precios de las recetas de Annora cuando abres su entrenador. Abre el banco una vez para contar lo que guardas.",
 })
+
+RT:RegisterModule({
+  key = "teclas", name = "Teclas", icon = "Interface\\Icons\\INV_Misc_Key_03",
+  tagline = "Perfiles de teclas por spec, con teclado y copiar/pegar",
+  desc = "Una ventana con un teclado (sin modificador, Shift, Ctrl y Alt) que enseña qué hace cada tecla en tu perfil. Arrastra hechizos o macros de la lista (o de tu libro de hechizos, barras o bolsas) a una tecla; clic derecho para vaciarla. «Aplicar teclas» pone tus atajos como en el perfil; «Aplicar + barras» además coloca cada cosa en tus barras de acción. «Copiar» y «Pegar» pasan perfiles como texto. «Capturar mis teclas» crea un perfil con lo que tienes puesto.",
+  cmds = {{"/teclas", "Abrir o cerrar la ventana"}},
+  actions = function() return {{type = "button", label = "Abrir ventana", fn = function() if RT.Keys then RT.Keys.toggle() end end}} end,
+  note = "Los druidas con teclas distintas por forma aún no están soportados: el perfil es el mismo en todas las formas.",
+})
