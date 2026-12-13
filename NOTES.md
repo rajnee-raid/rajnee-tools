@@ -1,4 +1,3 @@
-- Teclas: las barras se leen del propio juego (numeración del modo edición). Barra 1 = sin modificador, 2 = Shift, 3 = Ctrl, 4 = Alt, 5 y 6 = lo que no cabe. Las barras 7, 8 y 9 se dejan vacías y sin teclas.
-- Teclas: perfiles «Talentos 1» y «Talentos 2» según la rama de talentos; se marca cuál es la actual y se elige sola al cambiar de rama.
-- Menú más grande; los módulos con ventana (Teclas, Despensa, Tier, QuestBolsa, Planificador) se abren dentro del menú.
-- /rt mapa: más información para integrar los Moonwells con OpenMap.
+- Teclas: la lista de hechizos ya no se mete por debajo de los botones de abajo.
+- Teclas (Rajnee): G se deja para OPie; Ratón 4 = agua conjurada de rango máximo, Ratón 5 = comida conjurada, Shift+Espacio = montura (configurable en la ventana), Ctrl+Ratón 3 = piedra de brujo, Ctrl+Ratón 4/5 = huecos reservados en barra para tus pociones.
+- /rt mapa: enseña la API de OpenMap para poder dibujar los Moonwells en su mapa.

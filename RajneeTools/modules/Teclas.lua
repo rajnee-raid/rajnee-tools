@@ -199,6 +199,7 @@ local function entryIcon(e)
     return GetItemIcon and GetItemIcon(e.id) or 134400
   elseif e.t == "macro" then local _, icon = GetMacroInfo(e.n); return icon or 134400
   elseif e.t == "cmd" then return "Interface\\Icons\\INV_Misc_Key_03"
+  elseif e.t == "slot" then return "Interface\\PaperDoll\\UI-Backpack-EmptySlot"
   else return "Interface\\Icons\\INV_Misc_QuestionMark" end
 end
 local function entryName(e)
@@ -209,10 +210,19 @@ local function entryName(e)
 end
 
 -- Macros que trae el perfil: se crean si no existen
+local mountName -- se rellena con la opción guardada
+local function macroBody(e)
+  if e.mount then local m = mountName or "Turquoise Raptor"; return "#showtooltip\n/cast " .. m .. "\n/use " .. m end
+  return (e.body or ""):gsub("\\n", "\n")
+end
 local function ensureMacro(e)
-  if e.t ~= "macro" or not e.body or GetMacroIndexByName(e.n) > 0 then return true end
-  local ok = pcall(CreateMacro, e.n, "INV_MISC_QUESTIONMARK", e.body:gsub("\\n", "\n"), nil)
-  return ok
+  if e.t ~= "macro" or not (e.body or e.mount) then return true end
+  local idx = GetMacroIndexByName(e.n)
+  if idx > 0 then
+    if e.mount and EditMacro then pcall(EditMacro, idx, nil, nil, macroBody(e)) end -- la montura puede cambiar
+    return true
+  end
+  return pcall(CreateMacro, e.n, "INV_MISC_QUESTIONMARK", macroBody(e), nil)
 end
 
 -------------------------------------------------------------------------------
@@ -313,6 +323,7 @@ end
 
 local function bindDirect(k, e)
   if e.t == "cmd" then return SetBinding(k, e.c)
+  elseif e.t == "slot" then return false
   elseif e.t == "spell" then return SetBindingSpell(k, e.r and (e.n .. "(Rank " .. e.r .. ")") or e.n) -- vale aunque aún no lo tengas
   elseif e.t == "item" then return SetBindingItem(k, "item:" .. e.id)
   elseif e.t == "macro" then return SetBindingMacro(k, e.n) end
@@ -342,11 +353,13 @@ local function apply(prof, withBars)
       local b, list = B[n], plan[n]
       if b then
         for i = 1, 12 do
-          clearSlot(b.slots[i]); unbindCmd(b.cmds[i])
           local k = list[i]
+          local e = k and prof[k]
+          if not (e and e.t == "slot") then clearSlot(b.slots[i]) end -- en un hueco reservado dejo lo que hayas puesto
+          unbindCmd(b.cmds[i])
           if k then
-            local e = prof[k]
-            if pickup(e) then PlaceAction(b.slots[i]); ClearCursor(); if SetBinding(k, b.cmds[i]) then done = done + 1 else skipped[#skipped + 1] = k end
+            if e.t == "slot" then if SetBinding(k, b.cmds[i]) then done = done + 1 end
+            elseif pickup(e) then PlaceAction(b.slots[i]); ClearCursor(); if SetBinding(k, b.cmds[i]) then done = done + 1 else skipped[#skipped + 1] = k end
             elseif bindDirect(k, e) then done = done + 1 else skipped[#skipped + 1] = k .. " (" .. entryName(e) .. ")" end
           end
         end
@@ -422,6 +435,7 @@ local function export(name, prof)
       elseif e.t == "item" then a = e.id
       elseif e.t == "macro" then a, b = e.n, e.body or ""
       elseif e.t == "cmd" then a, b = e.c, e.n or ""
+      elseif e.t == "macro" and e.mount then a, b = e.n, "@mount"
       else a = e.n end
       parts[#parts + 1] = esc(k) .. "^" .. e.t .. "^" .. esc(a) .. "^" .. esc(b)
     end
@@ -439,7 +453,8 @@ local function import(str)
       k, a, b = unesc(k), unesc(a), unesc(b or "")
       if t == "spell" then prof[k] = {t = t, n = a, r = tonumber(b)}
       elseif t == "item" then prof[k] = {t = t, id = tonumber(a)}
-      elseif t == "macro" then prof[k] = {t = t, n = a, body = b ~= "" and b or nil}
+      elseif t == "macro" then prof[k] = (b == "@mount") and {t = t, n = a, mount = true} or {t = t, n = a, body = b ~= "" and b or nil}
+      elseif t == "slot" then prof[k] = {t = t, n = a}
       elseif t == "cmd" then prof[k] = {t = t, c = a, n = b ~= "" and b or a}
       else prof[k] = {t = "todo", n = a} end
     end
@@ -772,7 +787,7 @@ local function build()
   local rk = UI.Button(left, "Rangos", 64, 22, 10); rk:SetPoint("TOPRIGHT", -8, -10)
   rk.tip = "Mostrar también los rangos bajos (downranking)"
   rk:SetScript("OnClick", function(self) showRanks = not showRanks; self:SetActive(showRanks); paintList() end)
-  win.list = UI.Scroll(left); win.list:SetPoint("TOPLEFT", 0, -40); win.list:SetPoint("BOTTOMRIGHT", -2, 4)
+  win.list = UI.Scroll(left); win.list:SetPoint("TOPLEFT", 0, -40); win.list:SetPoint("BOTTOMRIGHT", -2, 48)
   win.list.child:SetWidth(230)
   -- derecha
   local right = CreateFrame("Frame", nil, win.body); right:SetPoint("TOPLEFT", left, "TOPRIGHT", 0, 0); right:SetPoint("BOTTOMRIGHT")
@@ -780,6 +795,19 @@ local function build()
   local nb = UI.Button(right, "+ Nuevo", 70, 22, 11); nb:SetPoint("TOPRIGHT", -16, -10)
   nb:SetScript("OnClick", function() StaticPopup_Show("RAJNEE_KEYS_NEW", nil, nil, "empty") end)
   local cb = UI.Button(right, "Capturar mis teclas", 130, 22, 11); cb:SetPoint("RIGHT", nb, "LEFT", -6, 0)
+  local mb = CreateFrame("EditBox", nil, right, "InputBoxTemplate"); mb:SetSize(150, 22); mb:SetPoint("RIGHT", cb, "LEFT", -14, 0); mb:SetAutoFocus(false)
+  local ml = UI.Text(right, 11, false, C.dim); ml:SetPoint("RIGHT", mb, "LEFT", -8, 0); ml:SetText("Montura")
+  mb:SetText(DB.mount or "Turquoise Raptor")
+  local function saveMount(self)
+    local v = (self:GetText() or ""):match("^%s*(.-)%s*$")
+    if v ~= "" then DB.mount = v; mountName = v
+      for _, p in pairs(DB.profiles) do for _, e in pairs(p) do if e.t == "macro" and e.mount and not InCombatLockdown() then ensureMacro(e) end end end
+    end
+    self:ClearFocus()
+  end
+  mb:SetScript("OnEnterPressed", saveMount); mb:SetScript("OnEditFocusLost", saveMount)
+  mb:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText("Tu montura", 1, 1, 1); GameTooltip:AddLine("El nombre del hechizo o del objeto (por ejemplo Whistle of the Turquoise Raptor). La macro RT Montura lo usa.", 0.8, 0.8, 0.8, true); GameTooltip:Show() end)
+  mb:SetScript("OnLeave", function() GameTooltip:Hide() end)
   cb.tip = "Crea un perfil nuevo con las teclas que tienes puestas ahora"
   cb:SetScript("OnClick", function() StaticPopup_Show("RAJNEE_KEYS_NEW", nil, nil, "capture") end)
   -- los cuatro teclados a la vez: sin modificador y Shift arriba, Ctrl y Alt abajo
@@ -804,6 +832,7 @@ local function build()
   win.count = UI.Text(right, 11, false, C.dim); win.count:SetPoint("BOTTOMRIGHT", -16, 52); win.count:SetJustifyH("RIGHT")
   -- pie
   local ft = UI.Footer(win, 44)
+  ft:SetFrameLevel(win:GetFrameLevel() + 20)
   local function fb(label, w, tip, fn) local b = UI.Button(ft, label, w, 26, 12); b.tip = tip; b:SetScript("OnClick", fn); return b end
   local apb = fb("Aplicar teclas", 130, "Pone tus atajos de teclado como en el perfil", function() if prof() then StaticPopup_Show("RAJNEE_KEYS_APPLY", current, "", false) end end)
   apb:SetPoint("RIGHT", -10, 0); apb:SetActive(true)
@@ -871,6 +900,26 @@ local function migrateGroups()
   current = "Talentos " .. activeGroup(); CDB.keyProfile = current
   if win and win:IsShown() then refresh() end
 end
+-- teclas que estaban pendientes (diciembre 2026)
+local FILLS = {
+  ["BUTTON4"] = {t = "macro", n = "RT Agua", body = "#showtooltip\n/use Conjured Crystal Water"},
+  ["BUTTON5"] = {t = "macro", n = "RT Comida", body = "#showtooltip\n/use Conjured Cinnamon Roll"},
+  ["SHIFT-SPACE"] = {t = "macro", n = "RT Montura", mount = true},
+  ["CTRL-BUTTON3"] = {t = "macro", n = "RT Piedra", body = "#showtooltip\n/use Major Healthstone\n/use Greater Healthstone\n/use Healthstone\n/use Lesser Healthstone\n/use Minor Healthstone"},
+  ["CTRL-BUTTON4"] = {t = "slot", n = "Poción de maná (arrástrala tú)"},
+  ["CTRL-BUTTON5"] = {t = "slot", n = "Poción de vida (arrástrala tú)"},
+}
+if RT.IsRajnee() and not DB.fill1 then
+  DB.fill1 = true
+  for name, p in pairs(DB.profiles) do
+    if name == "Arcano" or name == "Escarcha" or name:find("^Talentos") then
+      p["G"] = nil -- la G es de OPie: no se toca
+      for k, e in pairs(FILLS) do local c = {}; for a, b in pairs(e) do c[a] = b end; p[k] = c end
+    end
+  end
+end
+mountName = DB.mount
+
 local mig = CreateFrame("Frame")
 mig:RegisterEvent("PLAYER_ENTERING_WORLD")
 mig:SetScript("OnEvent", function() C_Timer.After(3, function() pcall(migrateGroups) end) end)

@@ -223,6 +223,16 @@ local function debug()
     end
   end
   RT:Print("OpenMap: " .. (#found > 0 and table.concat(found, " · ") or "no encuentro nada global"))
+  -- contenido completo de su API y de su sistema de pines
+  for _, gname in ipairs({"OpenMapAPI", "OpenMapPins"}) do
+    local t = _G[gname]
+    if type(t) == "table" then
+      local keys = {}
+      for k, v in pairs(t) do keys[#keys + 1] = tostring(k) .. "(" .. type(v):sub(1, 1) .. ")" end
+      table.sort(keys)
+      RT:Print(gname .. ": " .. table.concat(keys, " "))
+    end
+  end
 end
 
 RT.Moonwells = {refresh = update, debug = debug}
