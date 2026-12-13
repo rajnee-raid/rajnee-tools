@@ -1,1 +1,1 @@
-- Fórmulas: secciones bien separadas y con color por forma de conseguirlas, buscador, y botón para agrupar por fuente o por hueco que encanta.
+- Fórmulas: el buscador entiende inglés y español (intellect, honored, raid, mage…) y no le importan los acentos.

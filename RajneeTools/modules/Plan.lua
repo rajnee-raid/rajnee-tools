@@ -146,6 +146,24 @@ local function slotOf(name)
   for i, sl in ipairs(SLOTS) do if s == sl[1] then return i, sl[2] end end
   return #SLOTS + 1, "Aceites"
 end
+-- texto en el que se busca: español e inglés, sin acentos
+local EN = {["intelecto"] = "intellect", ["espíritu"] = "spirit", ["fuerza"] = "strength", ["agilidad"] = "agility", ["aguante"] = "stamina",
+  ["defensa"] = "defense", ["sanación"] = "healing heal", ["daño"] = "damage spell power", ["naturaleza"] = "nature", ["crítico"] = "critical crit",
+  ["honrado"] = "honored", ["reverenciado"] = "revered", ["amistoso"] = "friendly", ["varios bichos"] = "several mobs world drop",
+  ["fuente aún desconocida"] = "unknown source", ["intendentes"] = "quartermaster", ["esquivar"] = "dodge", ["parar"] = "parry",
+  ["absorber"] = "absorb absorption", ["hierbas"] = "herbs", ["cura"] = "heal"}
+local CAT_EN = {favor = "merchant's favor vendor", rep = "reputation vendor", drop = "drop", unknown = "unknown", raid = "raid"}
+local function fold(t)
+  t = t:lower()
+  for a, b in pairs({["á"] = "a", ["é"] = "e", ["í"] = "i", ["ó"] = "o", ["ú"] = "u", ["ñ"] = "n", ["ü"] = "u"}) do t = t:gsub(a, b) end
+  return t
+end
+local function haystack(f, slotLabel)
+  local es = (f[1] .. " " .. (f[2] or "") .. " " .. f[3] .. " " .. slotLabel .. " " .. CAT[f[4]] .. " " .. CAT_SHORT[f[4]]):lower()
+  local extra = {CAT_EN[f[4]], f[5] and "mage mago" or ""}
+  for k, v in pairs(EN) do if es:find(k, 1, true) then extra[#extra + 1] = v end end
+  return fold(es .. " " .. table.concat(extra, " "))
+end
 local function norm(n)
   n = (n or ""):lower():gsub("^formula: ", ""):gsub("^enchant ", ""):gsub("%s*[%-–]%s*", "-"):gsub("%s+", " ")
   return n
@@ -457,14 +475,14 @@ local function renderFormulas()
     r:Show()
     return r
   end
-  local q = (win.search and win.search:GetText() or ""):lower()
+  local q = fold(win.search and win.search:GetText() or "")
   local bySlot = DB.groupBy == "slot"
   -- lo que entra en la lista
   local list, owned = {}, 0
   for _, f in ipairs(FORMULAS) do
     if (f[4] ~= "raid" or showRaid) and (f[5] or not mageOnly) then
       if known[norm(f[1])] then owned = owned + 1
-      elseif q == "" or (f[1] .. " " .. (f[2] or "") .. " " .. f[3] .. " " .. select(2, slotOf(f[1]))):lower():find(q, 1, true) then
+      elseif q == "" or haystack(f, select(2, slotOf(f[1]))):find(q, 1, true) then
         list[#list + 1] = f
       end
     end
@@ -587,7 +605,7 @@ local function build()
   win.raidBtn:SetScript("OnClick", function() DB.showRaid = not DB.showRaid or nil; refresh() end)
   local fb = CreateFrame("Frame", nil, win.body); fb:SetPoint("TOPLEFT", 0, -82); fb:SetPoint("TOPRIGHT", 0, -82); fb:SetHeight(28)
   win.search = CreateFrame("EditBox", nil, fb, "InputBoxTemplate"); win.search:SetSize(220, 20); win.search:SetPoint("LEFT", 14, 0); win.search:SetAutoFocus(false)
-  local ph = UI.Text(win.search, 11, false, C.dim); ph:SetPoint("LEFT", 2, 0); ph:SetText("Buscar (nombre, efecto, sitio)…")
+  local ph = UI.Text(win.search, 11, false, C.dim); ph:SetPoint("LEFT", 2, 0); ph:SetText("Buscar en español o inglés…")
   win.search:SetScript("OnTextChanged", function(self) ph:SetShown(self:GetText() == ""); refresh() end)
   win.search:SetScript("OnEscapePressed", function(self) self:SetText(""); self:ClearFocus() end)
   win.search:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
