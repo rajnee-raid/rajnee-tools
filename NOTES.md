@@ -1,2 +1,2 @@
-- Teclas: ventana rehecha, con los cuatro teclados a la vez (sin modificador, Shift, Ctrl y Alt).
-- Moonwells: en el mapa del mundo se usan siempre los pines propios y se vuelven a colocar si OpenMap redibuja el mapa (HereBeDragons queda solo para el minimapa).
+- Teclas: «Ver barras y aplicar» enseña antes cómo quedarán las barras. Barra 1 = sin modificador (de 1 a C), 2 = Shift, 3 = Ctrl, 4 = Alt, 5-6 = lo que no cabe, 7 = consumibles. Las barras 8 y 9 no se tocan nunca.
+- Moonwells: se registran también en HereBeDragons para que OpenMap los dibuje. Nuevo /rt mapa para diagnosticar.

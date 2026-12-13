@@ -218,9 +218,49 @@ end
 -------------------------------------------------------------------------------
 -- Aplicar: atajos de teclado y, si quieres, también en las barras
 -------------------------------------------------------------------------------
-local BARS = { -- {primer hueco, nombre del atajo}
-  {1, "ACTIONBUTTON"}, {61, "MULTIACTIONBAR1BUTTON"}, {49, "MULTIACTIONBAR2BUTTON"}, {25, "MULTIACTIONBAR3BUTTON"}, {37, "MULTIACTIONBAR4BUTTON"},
+-- Barras tal y como las numera el modo edición: 1 principal … 7. Las 8 y 9 no se tocan nunca.
+local BARS = {
+  {slot = 1,   bind = "ACTIONBUTTON",          name = "Barra 1 (principal)", rule = "sin modificador"},
+  {slot = 61,  bind = "MULTIACTIONBAR1BUTTON", name = "Barra 2",             rule = "Shift"},
+  {slot = 49,  bind = "MULTIACTIONBAR2BUTTON", name = "Barra 3",             rule = "Ctrl"},
+  {slot = 25,  bind = "MULTIACTIONBAR3BUTTON", name = "Barra 4",             rule = "Alt"},
+  {slot = 37,  bind = "MULTIACTIONBAR4BUTTON", name = "Barra 5",             rule = "lo que no cabe"},
+  {slot = 145, bind = "MULTIACTIONBAR5BUTTON", name = "Barra 6",             rule = "lo que no cabe"},
+  {slot = 157, bind = "MULTIACTIONBAR6BUTTON", name = "Barra 7",             rule = "consumibles"},
 }
+-- orden dentro de cada barra: la fila de números primero (la barra 1 empieza en 1 y acaba en C)
+local ORDER = {"1", "2", "3", "4", "5", "6", "Q", "W", "E", "R", "T", "A", "S", "D", "F", "G", "Z", "X", "C", "V", "B", "`", "TAB", "SPACE", "BUTTON3", "BUTTON4", "BUTTON5"}
+local function isCons(e) return e.t == "item" or e.cons or e.n == "RT Gemas" end
+local function short(k) return (k:gsub("SHIFT%-", "S"):gsub("CTRL%-", "C"):gsub("ALT%-", "A"):gsub("BUTTON", "M"):gsub("SPACE", "Esp")) end
+
+-- plan: qué va en cada hueco de cada barra, y qué se queda como atajo directo
+local function planBars(prof)
+  local bars = {}
+  for i = 1, #BARS do bars[i] = {} end
+  local direct, cmds, todo = {}, {}, {}
+  local overflow = {}
+  local mods = {"", "SHIFT-", "CTRL-", "ALT-"}
+  local consumables = {}
+  for li, m in ipairs(mods) do
+    for _, b in ipairs(ORDER) do
+      local k = m .. b
+      local e = prof[k]
+      if e then
+        if e.t == "todo" then todo[#todo + 1] = k
+        elseif e.t == "cmd" then cmds[#cmds + 1] = k
+        elseif isCons(e) then consumables[#consumables + 1] = k
+        elseif #bars[li] < 12 then bars[li][#bars[li] + 1] = k
+        else overflow[#overflow + 1] = k end
+      end
+    end
+  end
+  for _, k in ipairs(consumables) do if #bars[7] < 12 then bars[7][#bars[7] + 1] = k else overflow[#overflow + 1] = k end end
+  for _, k in ipairs(overflow) do
+    if #bars[5] < 12 then bars[5][#bars[5] + 1] = k elseif #bars[6] < 12 then bars[6][#bars[6] + 1] = k else direct[#direct + 1] = k end
+  end
+  return bars, direct, cmds, todo
+end
+
 local function pickup(e)
   ClearCursor()
   if e.t == "spell" then local id = spellOf(e); if not id then return end
@@ -230,40 +270,44 @@ local function pickup(e)
   return GetCursorInfo() ~= nil
 end
 
-local function apply(prof, bars)
+local function bindDirect(k, e)
+  if e.t == "cmd" then return SetBinding(k, e.c)
+  elseif e.t == "spell" then return SetBindingSpell(k, e.r and (e.n .. "(Rank " .. e.r .. ")") or e.n) -- vale aunque aún no lo tengas
+  elseif e.t == "item" then return SetBindingItem(k, "item:" .. e.id)
+  elseif e.t == "macro" then return SetBindingMacro(k, e.n) end
+end
+
+local function apply(prof, withBars)
   if InCombatLockdown() then RT:Print("no se pueden cambiar teclas en combate."); return end
   if not book then scanBook() end
-  local done, skipped, todo = 0, {}, 0
-  local slot = {bar = 1, i = 0}
-  local function nextSlot()
-    while BARS[slot.bar] do
-      if slot.i < 12 then slot.i = slot.i + 1; local b = BARS[slot.bar]; return b[1] + slot.i - 1, b[2] .. slot.i end
-      slot.bar, slot.i = slot.bar + 1, 0
+  local done, skipped = 0, {}
+  for _, k in ipairs(allKeys()) do local e = prof[k]; if e and e.t ~= "todo" then ensureMacro(e) end end
+  if withBars then
+    local bars, direct = planBars(prof)
+    for bi, list in ipairs(bars) do
+      local B = BARS[bi]
+      for i = 1, 12 do
+        local slot, k = B.slot + i - 1, list[i]
+        -- vacío el hueco y pongo lo que toca (los huecos sin plan quedan vacíos para que no se descuadre)
+        if HasAction(slot) then PickupAction(slot); ClearCursor() end
+        if k then
+          local e = prof[k]
+          if pickup(e) then PlaceAction(slot); ClearCursor(); if SetBinding(k, B.bind .. i) then done = done + 1 else skipped[#skipped + 1] = k end
+          elseif bindDirect(k, e) then done = done + 1 else skipped[#skipped + 1] = k .. " (" .. entryName(e) .. ")" end
+        end
+      end
     end
-  end
-  if bars and SetActionBarToggles then pcall(SetActionBarToggles, true, true, true, true, true) end
-  for _, k in ipairs(allKeys()) do
-    local e = prof[k]
-    if e and e.t ~= "todo" then
-      ensureMacro(e)
-      local ok = false
-      if e.t == "cmd" then ok = SetBinding(k, e.c)
-      elseif bars then
-        local s, bind = nextSlot()
-        if s and pickup(e) then PlaceAction(s); ClearCursor(); ok = SetBinding(k, bind) end
-      end
-      if not ok then
-        if e.t == "spell" then
-          -- aunque aún no lo tengas aprendido, la tecla queda puesta para cuando lo aprendas
-          ok = SetBindingSpell(k, e.r and (e.n .. "(Rank " .. e.r .. ")") or e.n)
-        elseif e.t == "item" then ok = SetBindingItem(k, "item:" .. e.id)
-        elseif e.t == "macro" then ok = SetBindingMacro(k, e.n) end
-      end
-      if ok then done = done + 1 else skipped[#skipped + 1] = k .. " (" .. entryName(e) .. ")" end
-    elseif e then todo = todo + 1 end
+    for _, k in ipairs(direct) do if bindDirect(k, prof[k]) then done = done + 1 else skipped[#skipped + 1] = k end end
+    for _, k in ipairs(allKeys()) do local e = prof[k]; if e and e.t == "cmd" then if bindDirect(k, e) then done = done + 1 end end end
+  else
+    for _, k in ipairs(allKeys()) do
+      local e = prof[k]
+      if e and e.t ~= "todo" then if bindDirect(k, e) then done = done + 1 else skipped[#skipped + 1] = k .. " (" .. entryName(e) .. ")" end end
+    end
   end
   ClearCursor()
   SaveBindings(GetCurrentBindingSet and GetCurrentBindingSet() or 1)
+  local todo = 0; for _, e in pairs(prof) do if e.t == "todo" then todo = todo + 1 end end
   RT:Print(("perfil aplicado: %d teclas%s%s."):format(done, todo > 0 and (", " .. todo .. " pendientes sin asignar") or "",
     #skipped > 0 and (" · no he podido: " .. table.concat(skipped, ", ")) or ""))
 end
@@ -291,7 +335,7 @@ local function capture()
       local n
       local ab = a:match("^ACTIONBUTTON(%d+)$"); if ab then prof[k] = fromAction(tonumber(ab)) end
       for _, b in ipairs(BARS) do
-        n = a:match("^" .. b[2] .. "(%d+)$"); if n and b[2] ~= "ACTIONBUTTON" then prof[k] = fromAction(b[1] + tonumber(n) - 1) end
+        n = a:match("^" .. b.bind .. "(%d+)$"); if n and b.bind ~= "ACTIONBUTTON" then prof[k] = fromAction(b.slot + tonumber(n) - 1) end
       end
       n = a:match("^CLICK BT4Button(%d+):"); if n then prof[k] = fromAction(tonumber(n)) end
       local sp = a:match("^SPELL (.+)$")
@@ -552,6 +596,54 @@ local function shareBox(text, isImport)
   share:Show(); share.eb:SetFocus(); share.eb:HighlightText()
 end
 
+-- vista previa: cómo quedarán las barras antes de aplicar
+local preview
+local function showPreview()
+  local p = prof(); if not p then return end
+  if not preview then
+    preview = UI.Window("RajneeBarsPreview", 12 * 38 + 190, 7 * 46 + 38 + 150, {title = "Así quedarán tus barras", icon = "Interface\\Icons\\INV_Misc_Key_03"})
+    preview:SetFrameStrata("DIALOG")
+    preview.rows = {}
+    for bi, B in ipairs(BARS) do
+      local r = CreateFrame("Frame", nil, preview.body); r:SetSize(12 * 38 + 170, 42); r:SetPoint("TOPLEFT", 10, -8 - (bi - 1) * 46)
+      r.n = UI.Text(r, 12, true, {1, 1, 1}); r.n:SetPoint("TOPLEFT", 0, -6); r.n:SetText(B.name)
+      r.r = UI.Text(r, 10, false, C.dim); r.r:SetPoint("TOPLEFT", r.n, "BOTTOMLEFT", 0, -2); r.r:SetText(B.rule)
+      r.cells = {}
+      for i = 1, 12 do
+        local c = CreateFrame("Frame", nil, r); c:SetSize(36, 36); c:SetPoint("LEFT", 150 + (i - 1) * 38, 0)
+        UI.Solid(c, "BACKGROUND", {0.12, 0.10, 0.09}, 1):SetAllPoints(); UI.Border(c, C.line)
+        c.ic = c:CreateTexture(nil, "ARTWORK"); c.ic:SetPoint("TOPLEFT", 2, -2); c.ic:SetPoint("BOTTOMRIGHT", -2, 2); c.ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        c.k = UI.Text(c, 10, true, {1, 1, 1}, "OVERLAY"); c.k:SetPoint("TOPRIGHT", -2, -2); c.k:SetJustifyH("RIGHT")
+        c:EnableMouse(true)
+        c:SetScript("OnEnter", function(self) if self.key then GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText(self.key, 1, 1, 1); GameTooltip:AddLine(self.what, C.accent[1], C.accent[2], C.accent[3]); GameTooltip:Show() end end)
+        c:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        r.cells[i] = c
+      end
+      preview.rows[bi] = r
+    end
+    preview.info = UI.Text(preview.body, 11, false, C.dim); preview.info:SetPoint("TOPLEFT", 10, -8 - 7 * 46 - 4); preview.info:SetPoint("RIGHT", -10, 0); preview.info:SetWordWrap(true)
+    local ok = UI.Button(preview.body, "Aplicar así", 140, 26, 12); ok:SetPoint("BOTTOMRIGHT", -10, 10); ok:SetActive(true)
+    ok:SetScript("OnClick", function() preview:Hide(); apply(prof(), true) end)
+    local no = UI.Button(preview.body, "Cancelar", 100, 26, 12); no:SetPoint("RIGHT", ok, "LEFT", -6, 0)
+    no:SetScript("OnClick", function() preview:Hide() end)
+  end
+  local bars, direct, cmds, todo = planBars(p)
+  for bi, r in ipairs(preview.rows) do
+    for i, c in ipairs(r.cells) do
+      local k = bars[bi][i]
+      c.key, c.what = k, k and entryName(p[k])
+      if k then c.ic:SetTexture(entryIcon(p[k])); c.ic:Show(); c.k:SetText(short(k)) else c.ic:Hide(); c.k:SetText("") end
+    end
+  end
+  local function list(t) local o = {}; for _, k in ipairs(t) do o[#o + 1] = short(k) end; return table.concat(o, ", ") end
+  preview.info:SetText(
+    "|cffffffffBarras 8 y 9:|r no se tocan.  ·  Los huecos vacíos de las barras 1-7 se vacían.\n" ..
+    (#cmds > 0 and ("|cffffffffAtajos sin barra|r (comandos): " .. list(cmds) .. "\n") or "") ..
+    (#direct > 0 and ("|cffffffffNo caben en barras|r (atajo directo): " .. list(direct) .. "\n") or "") ..
+    (#todo > 0 and ("|cffe0a070Pendientes|r (no se aplican): " .. list(todo)) or ""))
+  preview:Show()
+end
+
 -- confirmación de aplicar
 StaticPopupDialogs.RAJNEE_KEYS_APPLY = {
   text = "¿Aplicar el perfil «%s»?\n\nCambia tus atajos de teclado%s.", button1 = "Aplicar", button2 = "Cancelar",
@@ -625,8 +717,8 @@ local function build()
   local function fb(label, w, tip, fn) local b = UI.Button(ft, label, w, 26, 12); b.tip = tip; b:SetScript("OnClick", fn); return b end
   local apb = fb("Aplicar teclas", 130, "Pone tus atajos de teclado como en el perfil", function() if prof() then StaticPopup_Show("RAJNEE_KEYS_APPLY", current, "", false) end end)
   apb:SetPoint("RIGHT", -10, 0); apb:SetActive(true)
-  local apbars = fb("Aplicar + barras", 130, "Además coloca cada hechizo en tus barras de acción (las sobrescribe) y une cada tecla a su botón", function()
-    if prof() then StaticPopup_Show("RAJNEE_KEYS_APPLY", current, " y SOBRESCRIBE tus barras de acción", true) end end)
+  local apbars = fb("Ver barras y aplicar", 150, "Te enseña cómo quedarán las barras 1-7 (la 8 y la 9 no se tocan) antes de aplicarlo", function()
+    if prof() then showPreview() end end)
   apbars:SetPoint("RIGHT", apb, "LEFT", -6, 0)
   local ex = fb("Copiar", 80, "Saca el perfil como texto para pegarlo a otro", function() if prof() then shareBox(export(current, prof()), false) end end)
   ex:SetPoint("LEFT", 10, 0)
@@ -643,7 +735,7 @@ local function toggle()
   if not win then build() end
   win:SetShown(not win:IsShown())
 end
-RT.Keys = {toggle = toggle}
+RT.Keys = {toggle = toggle, preview = function() showPreview() end}
 SLASH_RAJNEEKEYS1 = "/teclas"
 SlashCmdList.RAJNEEKEYS = toggle
 

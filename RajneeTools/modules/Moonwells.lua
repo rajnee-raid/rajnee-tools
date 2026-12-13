@@ -176,6 +176,9 @@ local function hbdRefresh()
     local zid = zoneID[w[1]]
     if zid then
       hbdPins[i] = hbdPins[i] or {map = newPin(w, 16), mini = newPin(w, 12)}
+      -- OpenMap dibuja en su mapa los iconos registrados en esta librería (como los de GatherMate)
+      local ok = pcall(HBDP.AddWorldMapIconMap, HBDP, "RajneeMoonwells", hbdPins[i].map, zid, w[2] / 100, w[3] / 100, flag, "PIN_FRAME_LEVEL_AREA_POI")
+      if not ok then pcall(HBDP.AddWorldMapIconMap, HBDP, "RajneeMoonwells", hbdPins[i].map, zid, w[2] / 100, w[3] / 100, flag) end
       if HBDP.AddMinimapIconMap then pcall(HBDP.AddMinimapIconMap, HBDP, "RajneeMoonwells", hbdPins[i].mini, zid, w[2] / 100, w[3] / 100, false, false) end
     end
   end
@@ -188,7 +191,27 @@ local function update()
   pcall(refresh)                      -- mapa del mundo
 end
 
-RT.Moonwells = {refresh = update}
+-- diagnóstico: /rt mapa con el ratón encima de donde debería estar un pozo
+local function debug()
+  local loaded = function(n) return (C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded(n)) or (IsAddOnLoaded and IsAddOnLoaded(n)) end
+  local own, ownVis = 0, 0
+  for _, b in ipairs(pins) do if b.want then own = own + 1; if b:IsVisible() then ownVis = ownVis + 1 end end end
+  local hv = 0
+  for _, h in pairs(hbdPins) do if h.map and h.map:IsVisible() then hv = hv + 1 end end
+  RT:Print(("mapa: OpenMap %s · HereBeDragons %s · Sastrería %s · mapa %s (id %s)"):format(tostring(loaded("OpenMap")), tostring(HBDP ~= nil),
+    tostring(hasTailoring()), tostring(WorldMapFrame and WorldMapFrame:IsShown()), tostring(WorldMapFrame and WorldMapFrame.GetMapID and WorldMapFrame:GetMapID())))
+  RT:Print(("pines propios: %d colocados, %d visibles · pines en la librería: %d visibles"):format(own, ownVis, hv))
+  local foci = GetMouseFoci and GetMouseFoci() or {GetMouseFocus and GetMouseFocus()}
+  local names = {}
+  for _, f in ipairs(foci or {}) do
+    local chain, x = {}, f
+    for _ = 1, 4 do if not x then break end; chain[#chain + 1] = (x.GetName and x:GetName()) or (x.GetObjectType and x:GetObjectType()) or "?"; x = x.GetParent and x:GetParent() end
+    names[#names + 1] = table.concat(chain, " < ")
+  end
+  RT:Print("bajo el ratón: " .. (#names > 0 and table.concat(names, " | ") or "nada"))
+end
+
+RT.Moonwells = {refresh = update, debug = debug}
 
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_LOGIN")

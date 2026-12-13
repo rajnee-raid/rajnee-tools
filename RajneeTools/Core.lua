@@ -2,7 +2,7 @@
 local ADDON = ...
 RajneeTools = RajneeTools or {}
 local RT = RajneeTools
-RT.version = "1.4.2"
+RT.version = "1.5.0"
 RT.media = "Interface\\AddOns\\" .. ADDON .. "\\media\\"
 RT.modules, RT.order, RT.bodies = {}, {}, {}
 RT.TAG = "|cffd4a24cRajnee|r |cffe8d5b0Tools|r"
@@ -159,5 +159,6 @@ SlashCmdList.RAJNEETOOLS = function(msg)
     return
   end
   if (msg == "maz" or msg == "mazmorras") and RT.Maz then RT.Maz.toggle() return end
+  if msg == "mapa" and RT.Moonwells and RT.Moonwells.debug then RT.Moonwells.debug() return end
   RT:ToggleMenu()
 end
