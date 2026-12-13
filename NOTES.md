@@ -1,2 +1,3 @@
-- Teclas: las teclas con una macro llevan una «M» morada en la esquina.
-- Teclas: la tecla de la izquierda del 1 se muestra como «º» y se asigna también con su nombre de teclado español, que es el que usa el juego.
+- Tier: ventana mucho más compacta (filas de una línea, cadena de la T0.5 más estrecha).
+- Tier: /tier buscar lista las piezas de conjunto que ve el addon.
+- Mazmorras: quitados Royal Seal of Eldre'Thalas y Draconic Infused Emblem.

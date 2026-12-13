@@ -183,22 +183,25 @@ end
 -------------------------------------------------------------------------------
 local win, rows, qrows = nil, {}, {}
 local LABEL = {puesto = "Puesta", mochila = "Mochila", banco = "Banco"}
-local SLOT_W, CELL_W, QW = 74, 286, 330
+local SLOT_W, CELL_W, QW, RH = 62, 196, 236, 24
 
 local function paint(c, id, w, isT5, set, pc, upgraded)
   c.id, c.piece, c.isT5 = id, pc, isT5
   c.icon:SetIcon(icon(id)); c.icon:SetDesaturated(not w)
-  c.name:SetText(GII(id) or (((isT5 and set.t05 or set.t0):match("^(%S+)")) .. " · " .. pc[1]))
+  local nm = GII(id) or pc[1]
+  local pre = isT5 and set.p5 or set.p0
+  if nm:sub(1, #pre) == pre then nm = nm:sub(#pre + 1) end
+  c.name:SetText(nm)
   local qc = w and (isT5 and PURPLE or BLUE) or {0.45, 0.42, 0.38}
   c.name:SetTextColor(qc[1], qc[2], qc[3])
   if w then
     c.where:SetText(LABEL[w]); c.where:SetTextColor(GREEN[1], GREEN[2], GREEN[3])
     c.stripe:Show(); c.bg:SetColorTexture(GREEN[1], GREEN[2], GREEN[3], 0.06)
   elseif upgraded then
-    c.where:SetText("Ya mejorada a la T0.5"); c.where:SetTextColor(0.6, 0.55, 0.75)
+    c.where:SetText("Mejorada"); c.where:SetTextColor(0.6, 0.55, 0.75)
     c.stripe:Hide(); c.bg:SetColorTexture(1, 1, 1, 0)
   else
-    c.where:SetText(isT5 and "Falta · cadena T0.5" or ("Falta" .. (pc.boss and (" · " .. pc.boss) or "")))
+    c.where:SetText("Falta")
     c.where:SetTextColor(0.55, 0.5, 0.45)
     c.stripe:Hide(); c.bg:SetColorTexture(1, 1, 1, 0)
   end
@@ -282,17 +285,18 @@ end
 
 local function cell(r, x)
   local c = CreateFrame("Button", nil, r)
-  c:SetSize(CELL_W, 37); c:SetPoint("LEFT", x, 0)
+  c:SetSize(CELL_W, RH); c:SetPoint("LEFT", x, 0)
   c.bg = c:CreateTexture(nil, "BACKGROUND"); c.bg:SetAllPoints()
   local hl = c:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 1, 1, 0.05)
   c.stripe = UI.Solid(c, "ARTWORK", GREEN, 1); c.stripe:SetPoint("TOPLEFT"); c.stripe:SetPoint("BOTTOMLEFT"); c.stripe:SetWidth(3)
-  c.icon = UI.Icon(c, 30); c.icon:SetPoint("LEFT", 8, 0)
-  c.name = UI.Text(c, 12, true); c.name:SetPoint("TOPLEFT", c.icon, "TOPRIGHT", 8, -1); c.name:SetPoint("RIGHT", c, "RIGHT", -6, 0); c.name:SetWordWrap(false)
-  c.where = UI.Text(c, 10, false, C.dim); c.where:SetPoint("BOTTOMLEFT", c.icon, "BOTTOMRIGHT", 8, 1); c.where:SetPoint("RIGHT", c, "RIGHT", -6, 0); c.where:SetWordWrap(false)
+  c.icon = UI.Icon(c, 20); c.icon:SetPoint("LEFT", 6, 0)
+  c.where = UI.Text(c, 10, false, C.dim); c.where:SetPoint("RIGHT", c, "RIGHT", -6, 0); c.where:SetJustifyH("RIGHT")
+  c.name = UI.Text(c, 11, true); c.name:SetPoint("LEFT", c.icon, "RIGHT", 6, 0); c.name:SetPoint("RIGHT", c.where, "LEFT", -4, 0); c.name:SetJustifyH("LEFT"); c.name:SetWordWrap(false)
   c:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. self.id)
     if not self.isT5 and self.piece and self.piece[4] then GameTooltip:AddLine(" "); GameTooltip:AddLine("Cae de: " .. self.piece[4], 0.86, 0.6, 0.42, true) end
+    if self.isT5 then GameTooltip:AddLine(" "); GameTooltip:AddLine("Sale de la cadena de la T0.5 (panel de la derecha).", 0.86, 0.6, 0.42, true) end
     GameTooltip:Show()
   end)
   c:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -304,19 +308,19 @@ end
 
 local function build()
   local W = SLOT_W + 2 * CELL_W + 14 + QW
-  win = UI.Window("RajneeTierFrame", W, 38 + 30 + 8 * 38 + 26 + 40, {title = "Conjunto de tier", sub = "Tus dos conjuntos de mazmorra y la cadena de la T0.5", icon = "Interface\\Icons\\INV_Chest_Cloth_47", db = DB})
-  local hd = CreateFrame("Frame", nil, win.body); hd:SetPoint("TOPLEFT"); hd:SetPoint("TOPRIGHT", -QW, 0); hd:SetHeight(30)
-  win.h0 = UI.Text(hd, 12, true, BLUE); win.h0:SetPoint("LEFT", SLOT_W + 8, 0)
+  win = UI.Window("RajneeTierFrame", W, 38 + 24 + 8 * (RH + 1) + 26 + 44, {title = "Conjunto de tier", sub = "Tus dos conjuntos de mazmorra y la cadena de la T0.5", icon = "Interface\\Icons\\INV_Chest_Cloth_47", db = DB})
+  local hd = CreateFrame("Frame", nil, win.body); hd:SetPoint("TOPLEFT"); hd:SetPoint("TOPRIGHT", -QW, 0); hd:SetHeight(24)
+  win.h0 = UI.Text(hd, 11, true, BLUE); win.h0:SetPoint("LEFT", SLOT_W + 6, 0)
   win.n0 = UI.Text(hd, 12, true); win.n0:SetPoint("LEFT", win.h0, "RIGHT", 8, 0)
-  win.h5 = UI.Text(hd, 12, true, PURPLE); win.h5:SetPoint("LEFT", SLOT_W + CELL_W + 12, 0)
+  win.h5 = UI.Text(hd, 11, true, PURPLE); win.h5:SetPoint("LEFT", SLOT_W + CELL_W + 10, 0)
   win.n5 = UI.Text(hd, 12, true); win.n5:SetPoint("LEFT", win.h5, "RIGHT", 8, 0)
   local ln = UI.Solid(hd, "ARTWORK", C.line, 1); ln:SetHeight(1); ln:SetPoint("BOTTOMLEFT", 8, 0); ln:SetPoint("BOTTOMRIGHT", -8, 0)
   win.foot = UI.Footer(win, 26)
   for i = 1, 8 do
     local r = CreateFrame("Frame", nil, win.body)
-    r:SetHeight(37); r:SetPoint("TOPLEFT", 0, -30 - (i - 1) * 38); r:SetWidth(SLOT_W + 2 * CELL_W + 8)
+    r:SetHeight(RH); r:SetPoint("TOPLEFT", 0, -24 - (i - 1) * (RH + 1)); r:SetWidth(SLOT_W + 2 * CELL_W + 8)
     r.bg = r:CreateTexture(nil, "BACKGROUND"); r.bg:SetAllPoints()
-    r.slot = UI.Text(r, 11, true, C.dim); r.slot:SetPoint("LEFT", 12, 0)
+    r.slot = UI.Text(r, 10, true, C.dim); r.slot:SetPoint("LEFT", 10, 0)
     r.c0 = cell(r, SLOT_W)
     r.c5 = cell(r, SLOT_W + CELL_W + 4)
     rows[i] = r
@@ -378,8 +382,27 @@ RT.Tier = {toggle = toggle, dock = dock, isTier = isTier, missing = missing,
   shown = function() return win and win:IsShown() and win.docked end,
   frame = function() return win end}
 
+-- /tier buscar: qué piezas de conjunto ve el addon y dónde
+local function search()
+  local set = SETS[myClass()]; if not set then return end
+  local lines = {}
+  local function look(link, where)
+    local name = link and link:match("%[(.-)%]")
+    if name and (name:find(set.p0:sub(1, 5), 1, true) or name:find(set.p5:sub(1, 5), 1, true)) then
+      local ok, id, _, _, loc = pcall(GIII, link)
+      lines[#lines + 1] = ("%s · %s · id %s · %s · %s"):format(where, name, tostring(ok and id), tostring(ok and loc), classify(set, link) or "no reconocida")
+    end
+  end
+  for sl = 1, 19 do look(GetInventoryItemLink and GetInventoryItemLink("player", sl), "puesta") end
+  for _, bag in ipairs({0, 1, 2, 3, 4}) do local ok, n = pcall(bagSlots, bag); for sl = 1, (ok and n or 0) do look(bagLink(bag, sl), "mochila") end end
+  RT:Print(#lines > 0 and "piezas de conjunto encontradas:" or "no veo ninguna pieza de conjunto en lo que llevas puesto ni en la mochila")
+  for _, l in ipairs(lines) do RT:Print(l) end
+  local nb = 0; for _ in pairs(DB.bankHave or {}) do nb = nb + 1 end
+  RT:Print(("banco: %d piezas apuntadas (revisado %s)"):format(nb, DB.bankSeen or "nunca"))
+end
+
 SLASH_RAJNEETIER1 = "/tier"
-SlashCmdList.RAJNEETIER = toggle
+SlashCmdList.RAJNEETIER = function(msg) if (msg or ""):lower():find("buscar") then search() else toggle() end end
 
 local ev = CreateFrame("Frame")
 for _, e in ipairs({"PLAYER_LOGIN", "BANKFRAME_OPENED", "PLAYERBANKSLOTS_CHANGED", "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "GET_ITEM_INFO_RECEIVED", "QUEST_TURNED_IN", "QUEST_ACCEPTED", "QUEST_LOG_UPDATE"}) do pcall(ev.RegisterEvent, ev, e) end
