@@ -1,4 +1,4 @@
--- Rajnee Tools · Tier: ventana con las piezas de conjunto de mazmorra (T0 y T0.5) que ya tienes
+-- Rajnee Tools · Tier: tus dos conjuntos de mazmorra (T0 y T0.5), cada uno con su seguimiento
 local RT = RajneeTools
 RT:ModuleBody("tier", function()
 local UI, C = RT.UI, RT.C
@@ -55,68 +55,83 @@ end
 local win, rows = nil, {}
 local LABEL = {puesto = "Puesta", mochila = "Mochila", banco = "Banco"}
 
+-- una celda por conjunto: icono, nombre y dónde está
+local function paint(c, id, w, isT5, set, pc)
+  c.id, c.piece, c.isT5 = id, pc, isT5
+  c.icon:SetIcon(icon(id)); c.icon:SetDesaturated(not w)
+  c.name:SetText(GII(id) or (((isT5 and set.t05 or set.t0):match("^(%S+)")) .. " · " .. pc[1]))
+  local qc = w and (isT5 and PURPLE or BLUE) or {0.45, 0.42, 0.38}
+  c.name:SetTextColor(qc[1], qc[2], qc[3])
+  if w then
+    c.where:SetText(LABEL[w]); c.where:SetTextColor(GREEN[1], GREEN[2], GREEN[3])
+    c.stripe:Show(); c.bg:SetColorTexture(GREEN[1], GREEN[2], GREEN[3], 0.06)
+  else
+    c.where:SetText(isT5 and "Falta · cadena T0.5" or ("Falta" .. (pc.boss and (" · " .. pc.boss) or "")))
+    c.where:SetTextColor(0.55, 0.5, 0.45)
+    c.stripe:Hide(); c.bg:SetColorTexture(1, 1, 1, 0)
+  end
+end
+
 local function refresh()
   if not win or not win:IsShown() then return end
   local set = SETS[select(2, UnitClass("player"))]
   if not set then win.sub:SetText("Este personaje aún no tiene conjunto configurado"); return end
+  win.h0:SetText(set.t0); win.h5:SetText(set.t05)
   local n0, n5 = 0, 0
   for i, pc in ipairs(set.pieces) do
     local r = rows[i]
-    local w5, w0 = where(pc[3]), where(pc[2])
-    local id, w, isT5
-    if w5 then id, w, isT5 = pc[3], w5, true; n5 = n5 + 1
-    elseif w0 then id, w = pc[2], w0 end
+    local w0, w5 = where(pc[2]), where(pc[3])
     if w0 then n0 = n0 + 1 end
-    r.id = id or pc[2]
-    r.piece = pc
+    if w5 then n5 = n5 + 1 end
     r.slot:SetText(pc[1])
-    r.icon:SetIcon(icon(r.id)); r.icon:SetDesaturated(not w)
-    local nm = GII(r.id) or (((isT5 and set.t05 or set.t0):match("^(%S+)")) .. " · " .. pc[1])
-    r.name:SetText(nm)
-    local qc = w and (isT5 and PURPLE or BLUE) or {0.45, 0.42, 0.38}
-    r.name:SetTextColor(qc[1], qc[2], qc[3])
-    if w then
-      r.where:SetText(LABEL[w] .. (isT5 and "  · T0.5" or ""))
-      r.where:SetTextColor(GREEN[1], GREEN[2], GREEN[3])
-      r.stripe:Show(); r.bg:SetColorTexture(GREEN[1], GREEN[2], GREEN[3], 0.06)
-      r.src:SetText(w0 and isT5 and "también tienes la T0" or "")
-    else
-      r.where:SetText("Falta"); r.where:SetTextColor(0.55, 0.5, 0.45)
-      r.stripe:Hide(); r.bg:SetColorTexture(1, 1, 1, (i % 2 == 0) and 0.02 or 0)
-      r.src:SetText(pc[4] or "")
-    end
+    r.bg:SetColorTexture(1, 1, 1, (i % 2 == 0) and 0.025 or 0)
+    paint(r.c0, pc[2], w0, false, set, pc)
+    paint(r.c5, pc[3], w5, true, set, pc)
   end
-  win.count:SetText(("|cff4089ff%s|r  %d/8     |cffb35aff%s|r  %d/8"):format(set.t0, n0, set.t05, n5))
+  win.n0:SetText(("%d/8"):format(n0)); win.n5:SetText(("%d/8"):format(n5))
   win.foot.text:SetText(DB.bankSeen and ("Banco revisado el " .. DB.bankSeen) or "|cffe0a070Abre el banco una vez para contar lo que tienes guardado|r")
 end
 
+local SLOT_W, CELL_W = 74, 286
+local function cell(r, x)
+  local c = CreateFrame("Button", nil, r)
+  c:SetSize(CELL_W, 37); c:SetPoint("LEFT", x, 0)
+  c.bg = c:CreateTexture(nil, "BACKGROUND"); c.bg:SetAllPoints()
+  local hl = c:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 1, 1, 0.05)
+  c.stripe = UI.Solid(c, "ARTWORK", GREEN, 1); c.stripe:SetPoint("TOPLEFT"); c.stripe:SetPoint("BOTTOMLEFT"); c.stripe:SetWidth(3)
+  c.icon = UI.Icon(c, 30); c.icon:SetPoint("LEFT", 8, 0)
+  c.name = UI.Text(c, 12, true); c.name:SetPoint("TOPLEFT", c.icon, "TOPRIGHT", 8, -1); c.name:SetPoint("RIGHT", c, "RIGHT", -6, 0); c.name:SetWordWrap(false)
+  c.where = UI.Text(c, 10, false, C.dim); c.where:SetPoint("BOTTOMLEFT", c.icon, "BOTTOMRIGHT", 8, 1); c.where:SetPoint("RIGHT", c, "RIGHT", -6, 0); c.where:SetWordWrap(false)
+  c:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. self.id)
+    if not self.isT5 and self.piece and self.piece[4] then GameTooltip:AddLine(" "); GameTooltip:AddLine("Cae de: " .. self.piece[4], 0.86, 0.6, 0.42, true) end
+    GameTooltip:Show()
+  end)
+  c:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  c:SetScript("OnClick", function(self)
+    if IsModifiedClick and IsModifiedClick("CHATLINK") then local _, link = GII(self.id); if link then ChatEdit_InsertLink(link) end end
+  end)
+  return c
+end
+
 local function build()
-  win = UI.Window("RajneeTierFrame", 380, 38 + 30 + 8 * 38 + 26, {title = "Conjunto de tier", sub = "Piezas de conjunto de mazmorra que ya tienes", icon = "Interface\\Icons\\INV_Chest_Cloth_47", db = DB})
+  local W = SLOT_W + 2 * CELL_W + 14
+  win = UI.Window("RajneeTierFrame", W, 38 + 30 + 8 * 38 + 26, {title = "Conjunto de tier", sub = "Tus dos conjuntos de mazmorra, pieza a pieza", icon = "Interface\\Icons\\INV_Chest_Cloth_47", db = DB})
   local hd = CreateFrame("Frame", nil, win.body); hd:SetPoint("TOPLEFT"); hd:SetPoint("TOPRIGHT"); hd:SetHeight(30)
-  win.count = UI.Text(hd, 12, true); win.count:SetPoint("LEFT", 12, 0)
+  win.h0 = UI.Text(hd, 12, true, BLUE); win.h0:SetPoint("LEFT", SLOT_W + 8, 0)
+  win.n0 = UI.Text(hd, 12, true); win.n0:SetPoint("LEFT", win.h0, "RIGHT", 8, 0)
+  win.h5 = UI.Text(hd, 12, true, PURPLE); win.h5:SetPoint("LEFT", SLOT_W + CELL_W + 12, 0)
+  win.n5 = UI.Text(hd, 12, true); win.n5:SetPoint("LEFT", win.h5, "RIGHT", 8, 0)
   local ln = UI.Solid(hd, "ARTWORK", C.line, 1); ln:SetHeight(1); ln:SetPoint("BOTTOMLEFT", 8, 0); ln:SetPoint("BOTTOMRIGHT", -8, 0)
   win.foot = UI.Footer(win, 26)
   for i = 1, 8 do
-    local r = CreateFrame("Button", nil, win.body)
+    local r = CreateFrame("Frame", nil, win.body)
     r:SetHeight(37); r:SetPoint("TOPLEFT", 0, -30 - (i - 1) * 38); r:SetPoint("RIGHT", win.body, "RIGHT", 0, 0)
     r.bg = r:CreateTexture(nil, "BACKGROUND"); r.bg:SetAllPoints()
-    local hl = r:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 1, 1, 0.05)
-    r.stripe = UI.Solid(r, "ARTWORK", GREEN, 1); r.stripe:SetPoint("TOPLEFT"); r.stripe:SetPoint("BOTTOMLEFT"); r.stripe:SetWidth(3)
-    r.icon = UI.Icon(r, 30); r.icon:SetPoint("LEFT", 10, 0)
-    r.name = UI.Text(r, 13, true); r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 9, -1); r.name:SetPoint("RIGHT", r, "RIGHT", -96, 0); r.name:SetWordWrap(false)
-    r.slot = UI.Text(r, 10, false, C.dim); r.slot:SetPoint("BOTTOMLEFT", r.icon, "BOTTOMRIGHT", 9, 1)
-    r.src = UI.Text(r, 10, false, C.dim); r.src:SetPoint("LEFT", r.slot, "RIGHT", 6, 0); r.src:SetPoint("RIGHT", r, "RIGHT", -96, 0); r.src:SetWordWrap(false)
-    r.where = UI.Text(r, 12, true); r.where:SetPoint("RIGHT", -12, 0); r.where:SetJustifyH("RIGHT")
-    r:SetScript("OnEnter", function(self)
-      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-      pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. self.id)
-      if self.piece and self.piece[4] then GameTooltip:AddLine(" "); GameTooltip:AddLine("La T0 cae de: " .. self.piece[4], 0.86, 0.6, 0.42, true) end
-      GameTooltip:Show()
-    end)
-    r:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    r:SetScript("OnClick", function(self)
-      if IsModifiedClick and IsModifiedClick("CHATLINK") then local _, link = GII(self.id); if link then ChatEdit_InsertLink(link) end end
-    end)
+    r.slot = UI.Text(r, 11, true, C.dim); r.slot:SetPoint("LEFT", 12, 0)
+    r.c0 = cell(r, SLOT_W)
+    r.c5 = cell(r, SLOT_W + CELL_W + 4)
     rows[i] = r
   end
   win:SetScript("OnShow", refresh)
@@ -144,13 +159,13 @@ end
 local function isTier(id)
   for _, set in pairs(SETS) do for _, pc in ipairs(set.pieces) do if pc[2] == id or pc[3] == id then return true end end end
 end
--- piezas que te faltan (ni T0 ni T0.5) y de las que sé dónde caen
+-- piezas de mazmorra (Magister's) que te faltan y de las que sé dónde caen
 local function missing()
   local set = SETS[select(2, UnitClass("player"))]
   local out = {}
   if not set or not DB then return out end
   for _, pc in ipairs(set.pieces) do
-    if pc.dun and not where(pc[2]) and not where(pc[3]) then
+    if pc.dun and not where(pc[2]) then
       out[#out + 1] = {slot = pc[1], id = pc[2], dun = pc.dun, boss = pc.boss, set = set.t0}
     end
   end

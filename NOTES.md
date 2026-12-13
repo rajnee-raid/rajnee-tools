@@ -1,3 +1,2 @@
-- Teclas: la lista de hechizos ya no se mete por debajo de los botones de abajo.
-- Teclas (Rajnee): G se deja para OPie; Ratón 4 = agua conjurada de rango máximo, Ratón 5 = comida conjurada, Shift+Espacio = montura (configurable en la ventana), Ctrl+Ratón 3 = piedra de brujo, Ctrl+Ratón 4/5 = huecos reservados en barra para tus pociones.
-- /rt mapa: enseña la API de OpenMap para poder dibujar los Moonwells en su mapa.
+- Tier: la ventana enseña los dos conjuntos a la vez, Magister's (T0) y Sorcerer's (T0.5), cada uno con su recuento X/8 y dónde tienes cada pieza (puesta, mochila o banco).
+- Mazmorras: las piezas de tier que te faltan son las Magister's que aún no tienes, aunque ya tengas la Sorcerer's de ese hueco.
