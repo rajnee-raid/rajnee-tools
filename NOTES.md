@@ -1,1 +1,1 @@
-- Mazmorras: quitado Clutch of Andros (ya lo tienes).
+- Profesiones: botón «Elegir» que muestra una casilla en cada material y receta; lo desmarcado no cuenta en el total, ni en las unidades, ni en la lista de Auctionator. «Todo» vuelve a marcarlo todo.

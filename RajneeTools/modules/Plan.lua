@@ -200,6 +200,14 @@ local function iicon(id)
   return GetItemIcon and GetItemIcon(id)
 end
 
+local current -- {key, plan, rank, kind}
+-- lo que has quitado del total, por profesión
+local function skipSet()
+  local k = current and current.key or "?"
+  DB.skip = DB.skip or {}
+  DB.skip[k] = DB.skip[k] or {}
+  return DB.skip[k]
+end
 local function line(i)
   if pool[i] then return pool[i] end
   local r = CreateFrame("Button", nil, content)
@@ -210,6 +218,13 @@ local function line(i)
   r.b = UI.Text(r, 11, false, C.dim); r.b:SetPoint("RIGHT", -90, 0); r.b:SetJustifyH("RIGHT")
   r.c = UI.Text(r, 12, true); r.c:SetPoint("RIGHT", -8, 0); r.c:SetJustifyH("RIGHT")
   r.h = UI.Text(r, 11, true, C.accent); r.h:SetPoint("LEFT", 10, 0)
+  -- casilla para elegir qué cuenta en el total
+  r.cb = CreateFrame("Button", nil, r); r.cb:SetSize(16, 16); r.cb:SetPoint("LEFT", 8, 0)
+  r.cb.box = UI.Solid(r.cb, "BACKGROUND", {0.06, 0.05, 0.05}, 1); r.cb.box:SetAllPoints()
+  UI.Border(r.cb, C.line)
+  r.cb.tick = r.cb:CreateTexture(nil, "ARTWORK"); r.cb.tick:SetPoint("TOPLEFT", -2, 2); r.cb.tick:SetPoint("BOTTOMRIGHT", 2, -2); r.cb.tick:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+  r.cb:SetScript("OnClick", function(self) local rr = self:GetParent(); if rr.skipKey then local sk = skipSet(); sk[rr.skipKey] = not sk[rr.skipKey] or nil; RT.Plan.refresh() end end)
+  r.cb:Hide()
   r:SetScript("OnEnter", function(self)
     if self.tip then GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); self.tip(); GameTooltip:Show() end
   end)
@@ -224,7 +239,8 @@ local function render(key, plan, rank, res)
     i = i + 1
     local r = line(i)
     r:ClearAllPoints(); r:SetPoint("TOPLEFT", 0, -y); r:SetPoint("RIGHT", content, "RIGHT", 0, 0)
-    r.tip = nil
+    r.tip = nil; r.skipKey = nil; r.cb:Hide(); r:SetAlpha(1)
+    r.icon:ClearAllPoints(); r.icon:SetPoint("LEFT", 8, 0)
     r.icon:SetShown(kind == "item"); r.a:SetShown(kind ~= "head"); r.b:SetShown(kind ~= "head"); r.c:SetShown(kind ~= "head"); r.h:SetShown(kind == "head")
     r.a:ClearAllPoints(); r.a:SetPoint("LEFT", kind == "item" and 34 or 12, 0); r.a:SetPoint("RIGHT", r, "RIGHT", -170, 0)
     r.a:SetTextColor(C.text[1], C.text[2], C.text[3]); r.c:SetTextColor(1, 1, 1)
@@ -233,6 +249,21 @@ local function render(key, plan, rank, res)
     y = y + (kind == "head" and 26 or 27)
     r:Show()
     return r
+  end
+  local sk = skipSet()
+  local pick = win.pick
+  local matSel, recSel, units, nrec = 0, 0, 0, 0
+  -- casilla en la línea (modo elegir): devuelve si cuenta
+  local function choose(r, skipKey)
+    r.skipKey = skipKey
+    local on = not sk[skipKey]
+    if pick then
+      r.cb:Show(); r.cb.tick:SetShown(on)
+      r.icon:ClearAllPoints(); r.icon:SetPoint("LEFT", 30, 0)
+      r.a:ClearAllPoints(); r.a:SetPoint("LEFT", r.icon:IsShown() and 56 or 32, 0); r.a:SetPoint("RIGHT", r, "RIGHT", -170, 0)
+    end
+    if not on then r:SetAlpha(0.45) end
+    return on
   end
   -- pasos
   local h = add("head"); h.h:SetText("PASOS"); h.bg:SetColorTexture(0, 0, 0, 0)
@@ -253,6 +284,7 @@ local function render(key, plan, rank, res)
     else
       r.a:SetText(nm)
     end
+    if choose(r, "m:" .. m.id) and m.miss > 0 then matSel = matSel + (m.cost or 0); units = units + m.miss end
     r.b:SetText(m.need .. " / " .. (m.haveEq or m.have) .. " / " .. (m.miss > 0 and ("|cffffffff" .. m.miss .. "|r") or "|cff66e6730|r"))
     if m.miss == 0 then r.c:SetText("|TInterface\\RaidFrame\\ReadyCheck-Ready:13:13|t")
     elseif m.cost then r.c:SetText(UI.Money(m.cost, 11))
@@ -275,6 +307,7 @@ local function render(key, plan, rank, res)
     h = add("head"); h.h:SetText("RECETAS  ·  [nivel para aprenderla]"); h.bg:SetColorTexture(0, 0, 0, 0)
     for _, rc in ipairs(res.recs) do
       local r = add("text")
+      if choose(r, "r:" .. rc.name) and not rc.known then recSel = recSel + (rc.cost or 0); nrec = nrec + 1 end
       local col = rc.known and "8a8075" or ((rc.skill and rank and rank >= rc.skill) and "66e673" or "e0a050")
       r.a:SetText(rc.skill and ("|cff%s[%d]|r  %s"):format(col, rc.skill, rc.name) or rc.name)
       if rc.known then r.a:SetTextColor(0.5, 0.47, 0.42) else r.a:SetTextColor(C.text[1], C.text[2], C.text[3]) end
@@ -293,16 +326,17 @@ local function render(key, plan, rank, res)
   end
   for j = i + 1, #pool do pool[j]:Hide() end
   content:SetHeight(math.max(1, y)); scroll.Update()
-  local total = res.matCost + res.recCost
+  local total = matSel + recSel
   win.title:SetText(plan.title .. "  " .. rank .. " / " .. plan.target)
   win.total:SetText(UI.Money(total, 14))
-  win.split:SetText("materiales " .. UI.Money(res.matCost, 10) .. "   ·   recetas " .. UI.Money(res.recCost, 10))
+  local nskip = 0; for _ in pairs(sk) do nskip = nskip + 1 end
+  win.split:SetText(("materiales %s (%d uds)   ·   recetas %s (%d)%s"):format(UI.Money(matSel, 10), units, UI.Money(recSel, 10), nrec,
+    nskip > 0 and ("   ·   |cffe0a070%d quitado%s|r"):format(nskip, nskip > 1 and "s" or "") or ""))
   local bank = RajneeCharDB and RajneeCharDB.bankTime
   win.foot.text:SetText((bank and "Banco contado (última vez que lo abriste)" or "|cffe0a070Abre el banco una vez para contar lo que guardas|r") .. (plan.guide and ("  ·  " .. plan.guide) or ""))
   win.res, win.plan = res, plan
 end
 
-local current -- {key, plan, rank, kind}
 local function refresh()
   if not win or not win:IsShown() or not current then return end
   local ok, res = pcall(compute, current.key, current.plan, current.rank, current.kind)
@@ -315,7 +349,7 @@ local function shoppingList()
   if not (A and A.CreateShoppingList and win.res) then RT:Print("Auctionator no permite crear listas desde otros addons en esta versión."); return end
   local terms = {}
   for _, m in ipairs(win.res.rows) do
-    if m.miss > 0 and m.src ~= "tienda" then
+    if m.miss > 0 and m.src ~= "tienda" and not skipSet()["m:" .. m.id] then
       local nm = m.via == "Runecloth" and iname(RUNECLOTH) or iname(m.id)
       terms[#terms + 1] = '"' .. nm .. '"'
     end
@@ -335,6 +369,18 @@ local function build()
   local sb = UI.Button(hd, "Lista en Auctionator", 140, 20, 10); sb:SetPoint("TOPRIGHT", -10, -8)
   sb.tip = "Crea una lista de la compra en Auctionator con lo que te falta"
   sb:SetScript("OnClick", shoppingList)
+  local pb = UI.Button(hd, "Elegir", 64, 20, 10); pb:SetPoint("RIGHT", sb, "LEFT", -6, 0)
+  pb:SetScript("OnClick", function(self)
+    win.pick = not win.pick
+    self.text:SetText(win.pick and "Listo" or "Elegir")
+    refresh()
+  end)
+  pb:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText("Elegir qué compras", 1, 1, 1); GameTooltip:AddLine("Muestra una casilla en cada material y receta. Lo que desmarques no cuenta en el total ni en la lista de Auctionator (se recuerda).", 0.8, 0.8, 0.8, true); GameTooltip:Show() end)
+  pb:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  local rb = UI.Button(hd, "Todo", 50, 20, 10); rb:SetPoint("RIGHT", pb, "LEFT", -6, 0)
+  rb:SetScript("OnClick", function() wipe(skipSet()); refresh() end)
+  rb:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText("Volver a marcar todo", 1, 1, 1); GameTooltip:Show() end)
+  rb:SetScript("OnLeave", function() GameTooltip:Hide() end)
   win.foot = UI.Footer(win, 24)
   scroll = UI.Scroll(win.body)
   scroll:SetPoint("TOPLEFT", 0, -56); scroll:SetPoint("BOTTOMRIGHT", 0, 24)
