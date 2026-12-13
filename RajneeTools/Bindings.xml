@@ -1,0 +1,5 @@
+<Bindings>
+  <Binding name="RAJNEETOOLS_TOGGLE" header="RAJNEETOOLS" category="ADDONS">
+    RajneeTools:ToggleMenu()
+  </Binding>
+</Bindings>

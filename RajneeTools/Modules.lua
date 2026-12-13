@@ -87,7 +87,7 @@ RT:RegisterModule({
 })
 
 RT:RegisterModule({
-  key = "plan", embed = true, private = true, name = "Planificador", icon = "Interface\\Icons\\INV_Misc_Note_01",
+  key = "plan", embed = true, private = true, name = "Profesiones", icon = "Interface\\Icons\\INV_Misc_Note_01",
   tagline = "Lo que falta para subir Sastrería y Encantamiento a 300",
   desc = "Al abrir Sastrería o Encantamiento aparece una ventana al lado con los pasos que te quedan, los materiales que necesitas, cuántos tienes entre bolsas y banco y cuántos te faltan, las recetas por comprar y el oro total. Sastrería: 60 Runecloth Shoulders para 280-300 (el Runecloth suelto cuenta como Bolts). Encantamiento: la guía de wow-professions para Forever, con todas las recetas de Annora en Uldaman.",
   cmds = {{"/plan sastreria", "Ver el plan sin abrir la profesión"}, {"/plan encantamiento", "Ídem para Encantamiento"}},

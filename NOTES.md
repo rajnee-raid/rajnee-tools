@@ -1,3 +1,5 @@
-- Menú: los módulos con ventana (Teclas, Tier, QuestBolsa, Despensa, Planificador) se abren directamente al elegirlos. Su ficha (activar, descripción, comandos) está en el botón «Info» junto al título.
-- Moonwells: se dibujan en el mapa de OpenMap usando su API (por encima de su arte, y se recolocan al mover o hacer zoom). Interruptor «Moonwells (Mooncloth)» en el menú Mostrar de OpenMap.
-- Arreglado un error al abrir el mapa del mundo.
+- Tier: las piezas se reconocen por nombre y hueco, aunque Forever las dé con otro número de objeto (arregla Sorcerer's Bindings sin detectar, en bolsas y banco).
+- Tier: panel con la cadena de la T0.5 (29 pasos en 4 etapas): lo hecho, lo que tienes en el registro y el siguiente paso con lo que pide.
+- Moonwells: bolitas de color en el mapa (verde se puede usar, amarilla con bichos, roja con guardias enemigos).
+- El Planificador ahora se llama Profesiones.
+- F12 abre Rajnee Tools (si F12 estaba libre); se cambia en Atajos > AddOns.

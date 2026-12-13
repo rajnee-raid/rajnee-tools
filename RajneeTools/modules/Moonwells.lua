@@ -80,6 +80,7 @@ local function factionColor(f)
 end
 
 local pins = {}
+local DOT = {n = "Interface\\COMMON\\Indicator-Green", h = "Interface\\COMMON\\Indicator-Yellow", a = "Interface\\COMMON\\Indicator-Red"}
 local function pinEnter(self)
   local w = self.w; local col, txt = factionColor(w[4])
   GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -96,9 +97,8 @@ local function pin(i)
   local canvas = WorldMapFrame:GetCanvas()
   local b = CreateFrame("Button", nil, canvas)
   b:SetFrameLevel(2000 + i)
-  b.ring = b:CreateTexture(nil, "BACKGROUND"); b.ring:SetAllPoints()
-  b.ic = b:CreateTexture(nil, "ARTWORK"); b.ic:SetPoint("TOPLEFT", 2, -2); b.ic:SetPoint("BOTTOMRIGHT", -2, 2)
-  b.ic:SetTexture("Interface\\Icons\\INV_Fabric_Moonrag_01"); b.ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  -- una bolita de color: verde se puede usar, naranja con bichos, roja con guardias enemigos
+  b.ring = b:CreateTexture(nil, "ARTWORK"); b.ring:SetAllPoints()
   b:SetScript("OnEnter", pinEnter)
   b:SetScript("OnLeave", function() GameTooltip:Hide() end)
   pins[i] = b
@@ -119,7 +119,7 @@ local function refresh()
   local info = C_Map.GetMapInfo and C_Map.GetMapInfo(mapID)
   local isZone = not (info and Enum and Enum.UIMapType and info.mapType == Enum.UIMapType.Continent)
   local om = OM()
-  local size = ((om or isZone) and 22 or 14) / scale
+  local size = ((om or isZone) and 16 or 12) / scale
   -- por encima del dibujo de OpenMap: si no, su arte tapa los pines (aparecían y se iban)
   local level = (canvas:GetFrameLevel() or 1) + 2000
   if om and om.ArtTopLevel then local ok, top = pcall(om.ArtTopLevel); if ok and top then level = math.max(level, top + 20) end end
@@ -132,7 +132,8 @@ local function refresh()
       local b = pin(n)
       b.w = w
       local col = factionColor(w[4])
-      b.ring:SetColorTexture(col[1], col[2], col[3], 1)
+      local dk = w[4]; if dk == "a" and UnitFactionGroup and UnitFactionGroup("player") == "Alliance" then dk = "n" end
+      b.ring:SetTexture(DOT[dk] or DOT.n)
       b:SetSize(size, size)
       b:ClearAllPoints(); b:SetPoint("CENTER", canvas, "TOPLEFT", x * cw, -y * ch)
       b:SetFrameLevel(level)

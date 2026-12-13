@@ -1,4 +1,4 @@
--- Rajnee Tools · Tier: tus dos conjuntos de mazmorra (T0 y T0.5), cada uno con su seguimiento
+-- Rajnee Tools · Tier: tus dos conjuntos de mazmorra (T0 y T0.5) y por dónde vas en la cadena de la T0.5
 local RT = RajneeTools
 RT:ModuleBody("tier", function()
 local UI, C = RT.UI, RT.C
@@ -6,7 +6,7 @@ local DB
 
 -- {hueco, id T0, id T0.5, de dónde sale la T0}
 local SETS = {
-  MAGE = {t0 = "Magister's Regalia", t05 = "Sorcerer's Regalia", pieces = {
+  MAGE = {t0 = "Magister's Regalia", t05 = "Sorcerer's Regalia", p0 = "Magister's ", p5 = "Sorcerer's ", pieces = {
     {"Cabeza", 16686, 22065, "Darkmaster Gandling · Scholomance", dun = "Scholomance", boss = "Darkmaster Gandling"},
     {"Hombros", 16689, 22068, "Gyth · Upper Blackrock Spire", dun = "Upper Blackrock Spire", boss = "Gyth"},
     {"Pecho", 16688, 22069, "General Drakkisath · Upper Blackrock Spire", dun = "Upper Blackrock Spire", boss = "General Drakkisath"},
@@ -16,47 +16,176 @@ local SETS = {
     {"Piernas", 16687, 22067, "Baron Rivendare · Stratholme (no-muertos)", dun = "Stratholme (no-muertos)", boss = "Baron Rivendare"},
     {"Pies", 16682, 22064, "Hearthsinger Forresten · Stratholme (vivos)", dun = "Stratholme (vivos)", boss = "Hearthsinger Forresten"},
   }},
-  DRUID = {t0 = "Wildheart Raiment", t05 = "Feralheart Raiment", pieces = {
+  DRUID = {t0 = "Wildheart Raiment", t05 = "Feralheart Raiment", p0 = "Wildheart ", p5 = "Feralheart ", pieces = {
     {"Cabeza", 16720, 22109}, {"Hombros", 16718, 22112}, {"Pecho", 16706, 22113}, {"Muñecas", 16714, 22108},
     {"Manos", 16717, 22110}, {"Cintura", 16716, 22106}, {"Piernas", 16719, 22111}, {"Pies", 16715, 22107},
   }},
 }
-local GREEN, BLUE, PURPLE = {0.40, 0.90, 0.45}, UI.Q[3], UI.Q[4]
+local SLOT_OF = {INVTYPE_HEAD = "Cabeza", INVTYPE_SHOULDER = "Hombros", INVTYPE_CHEST = "Pecho", INVTYPE_ROBE = "Pecho",
+  INVTYPE_WRIST = "Muñecas", INVTYPE_HAND = "Manos", INVTYPE_WAIST = "Cintura", INVTYPE_LEGS = "Piernas", INVTYPE_FEET = "Pies"}
 
+-------------------------------------------------------------------------------
+-- La cadena de la T0.5 (Deliana / Mokvar). q: id de la misión; {a, h} por facción;
+-- any: vale cualquiera (pasos en los que Bodley da una de cuatro). give: huecos que se mejoran.
+-------------------------------------------------------------------------------
+local CLASSQ = {
+  MAGE  = {earnest = {8907, 8915}, just = {8932, 8939}, parting = {8953, 9018}, best = {9001, 9014}},
+  DRUID = {earnest = {8905, 8913}, just = {8926, 8927}, parting = {8951, 9016}, best = {8999, 9007}},
+}
+local STAGES = {"Muñecas", "Cintura y manos", "Anthion · pies, piernas y hombros", "Valthalak · cabeza y pecho"}
+local STEPS = {
+  {1, "An Earnest Proposition", cls = "earnest", give = {"Muñecas"}, d = "Entrega la T0 de muñecas, 15 muestras (veneno de Silithus para la Horda, sangre de Winterspring para la Alianza) y 20 g."},
+  {2, "A Supernatural Device", q = {8922, 8923}, d = "Lleva el contenedor sellado a Mux Manascrambler, en Gadgetzan."},
+  {2, "The Ectoplasmic Distiller", q = 8921, d = "Delicate Arcanite Converter, 4 Greater Eternal Essence, 10 Stonescale Oil, 25 Volcanic Ash y 40 g."},
+  {2, "Hunting for Ectoplasm", q = 8924, d = "Con el destilador: 12 Scorched, 12 Frozen y 12 Stable Ectoplasm."},
+  {2, "A Portable Power Source", q = 8925, d = "Magma Core de Magma Lord Bokk, en Burning Steppes."},
+  {2, "A Shifty Merchant", q = 8928, d = "Fel Elemental Rod del diablillo Vi'el, en la cueva de Darkwhisper Gorge (40 g)."},
+  {2, "Return to Deliana / Mokvar", q = {8977, 8978}, d = "Vuelve con el Extra-Dimensional Ghost Revealer."},
+  {2, "Just Compensation", cls = "just", give = {"Cintura", "Manos"}, d = "Entrega la T0 de cintura y de manos."},
+  {3, "In Search of Anthion", q = {8929, 8930}, d = "Usa el Ghost Revealer en la puerta de Stratholme y habla con Anthion Harmon."},
+  {3, "Dead Man's Plea", q = 8945, d = "Rescata a Ysida en Stratholme: llega al Barón en menos de 45 minutos."},
+  {3, "Proof of Life", q = 8946, d = "Lleva el medallón de Ysida a Anthion."},
+  {3, "Anthion's Strange Request", q = 8947, d = "3 Dark Iron Bar, 20 Enchanted Leather, 3 Mooncloth y 4 Cured Rugged Hide."},
+  {3, "Anthion's Old Friend", q = 8948, d = "Lleva el estandarte a Falrin Treeshaper, en Dire Maul."},
+  {3, "Falrin's Vendetta", q = 8949, d = "25 Ogre Warbeads."},
+  {3, "The Instigator's Enchantment", q = 8950, d = "1 Jeering Spectre's Essence, 4 Dark Rune y 8 Large Brilliant Shard."},
+  {3, "The Challenge", q = 9015, d = "Ring of Law (Blackrock Depths): Theldren y sus gladiadores."},
+  {3, "Anthion's Parting Words", cls = "parting", give = {"Pies", "Piernas", "Hombros"}, d = "Entrega la T0 de pies, piernas y hombros."},
+  {4, "Bodley's Unfortunate Fate", q = {8960, 9032}, d = "Busca a Bodley en Blackrock Mountain con el Ghost Revealer."},
+  {4, "Three Kings of Flame", q = 8961, d = "Incendicite, Ember of Emberseer, Ash of Asharell y Hallowed Brazier (120 g, Honrado con Argent Dawn)."},
+  {4, "Components of Importance", any = {8962, 8963, 8964, 8965}, d = "Uno de los cuatro componentes que pide Bodley."},
+  {4, "The Left Piece of Lord Valthalak's Amulet", any = {8966, 8967, 8968, 8969}, d = "Invoca y mata al espíritu que toca."},
+  {4, "I See Alcaz Island In Your Future...", q = 8970, d = "20 Bloodkelp."},
+  {4, "More Components of Importance", any = {8985, 8986, 8987, 8988}, d = "Otro de los cuatro componentes."},
+  {4, "The Right Piece of Lord Valthalak's Amulet", any = {8989, 8990, 8991, 8992}, d = "Invoca y mata al espíritu que toca."},
+  {4, "Final Preparations", q = 8994, d = "40 Blackrock Bracers y un Flask of Supreme Power."},
+  {4, "Mea Culpa, Lord Valthalak", q = 8995, d = "Invoca y mata a Lord Valthalak en UBRS y usa el amuleto en su cuerpo."},
+  {4, "Return to Bodley", q = 8996, d = "Devuélvele el Brazier of Beckoning."},
+  {4, "Back to the Beginning", q = {8997, 8998}, d = "Vuelve con Deliana o Mokvar."},
+  {4, "Saving the Best for Last", cls = "best", give = {"Cabeza", "Pecho"}, d = "Entrega la T0 de cabeza y de pecho."},
+}
+
+local GREEN, BLUE, PURPLE = {0.40, 0.90, 0.45}, UI.Q[3], UI.Q[4]
 local GII = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+local function GIII(x) local f = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant; return f(x) end
+local function myClass() return select(2, UnitClass("player")) end
 local function icon(id)
   if C_Item and C_Item.GetItemIconByID then local ok, v = pcall(C_Item.GetItemIconByID, id); if ok and v then return v end end
   return GetItemIcon and GetItemIcon(id)
 end
-local function equipped(id)
-  if IsEquippedItem and IsEquippedItem(id) then return true end
-  for s = 1, 19 do if GetInventoryItemID and GetInventoryItemID("player", s) == id then return true end end
+
+-------------------------------------------------------------------------------
+-- Qué tienes. Se busca por nombre y hueco (no por número de objeto): Forever
+-- puede dar la pieza con otro id y aun así se reconoce.
+-------------------------------------------------------------------------------
+local function classify(set, link)
+  if not link then return end
+  local name = link:match("%[(.-)%]") or (GII(link))
+  if not name then return end
+  local which = (name:sub(1, #set.p5) == set.p5 and "t5") or (name:sub(1, #set.p0) == set.p0 and "t0")
+  if not which then return end
+  local ok, id, _, _, loc = pcall(GIII, link)
+  local slot = ok and SLOT_OF[loc or ""]
+  if slot then return which .. ":" .. slot, id end
 end
--- dónde está: "puesto", "mochila", "banco" o nil
-local function where(id)
-  if equipped(id) then return "puesto" end
-  local bags = UI.Count(id)
-  if bags > 0 then return "mochila" end
-  if DB.bank[id] then return "banco" end
+local function bagLink(bag, slot)
+  if C_Container and C_Container.GetContainerItemLink then return C_Container.GetContainerItemLink(bag, slot) end
+  return GetContainerItemLink and GetContainerItemLink(bag, slot)
+end
+local function bagSlots(bag)
+  if C_Container and C_Container.GetContainerNumSlots then return C_Container.GetContainerNumSlots(bag) or 0 end
+  return GetContainerNumSlots and GetContainerNumSlots(bag) or 0
+end
+local function scanBags(set, bags, out, label)
+  for _, bag in ipairs(bags) do
+    local ok, n = pcall(bagSlots, bag)
+    for s = 1, (ok and n or 0) do
+      local okL, link = pcall(bagLink, bag, s)
+      local key, id = classify(set, okL and link)
+      if key and not out[key] then out[key] = {w = label, id = id} end
+    end
+  end
+end
+local function owned(set)
+  local have = {}
+  for s = 1, 19 do
+    local link = GetInventoryItemLink and GetInventoryItemLink("player", s)
+    local key, id = classify(set, link)
+    if key then have[key] = {w = "puesto", id = id} end
+  end
+  scanBags(set, {0, 1, 2, 3, 4}, have, "mochila")
+  for key, id in pairs(DB.bankHave or {}) do if not have[key] then have[key] = {w = "banco", id = id} end end
+  -- respaldo por número de objeto
+  for _, pc in ipairs(set.pieces) do
+    for k, id in pairs({t0 = pc[2], t5 = pc[3]}) do
+      local key = k .. ":" .. pc[1]
+      if not have[key] then
+        local w
+        if IsEquippedItem and IsEquippedItem(id) then w = "puesto" elseif UI.Count(id) > 0 then w = "mochila" elseif DB.bank[id] then w = "banco" end
+        if w then have[key] = {w = w, id = id} end
+      end
+    end
+  end
+  return have
 end
 
 -- el banco solo se conoce con la ventana del banco abierta: lo apunto al abrirlo
 local function scanBank()
-  local set = SETS[select(2, UnitClass("player"))]; if not set then return end
+  local set = SETS[myClass()]; if not set then return end
+  local bags = {-1}
+  for b = 5, 12 do bags[#bags + 1] = b end
+  if Enum and Enum.BagIndex and Enum.BagIndex.Bank then bags[1] = Enum.BagIndex.Bank end
+  local found = {}
+  scanBags(set, bags, found, "banco")
+  DB.bankHave = {}
+  for key, v in pairs(found) do DB.bankHave[key] = v.id or true end
   for _, pc in ipairs(set.pieces) do
-    for _, id in ipairs({pc[2], pc[3]}) do
-      local bags, all = UI.Count(id)
-      DB.bank[id] = (all - bags) > 0 or nil
-    end
+    for _, id in ipairs({pc[2], pc[3]}) do local bags2, all = UI.Count(id); DB.bank[id] = (all - bags2) > 0 or nil end
   end
   DB.bankSeen = date and date("%d/%m %H:%M") or "sí"
 end
 
-local win, rows = nil, {}
-local LABEL = {puesto = "Puesta", mochila = "Mochila", banco = "Banco"}
+-------------------------------------------------------------------------------
+-- Estado de la cadena
+-------------------------------------------------------------------------------
+local function questDone(id) return C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted and C_QuestLog.IsQuestFlaggedCompleted(id) end
+local function questOn(id)
+  if C_QuestLog and C_QuestLog.IsOnQuest then return C_QuestLog.IsOnQuest(id) end
+  if C_QuestLog and C_QuestLog.GetLogIndexForQuestID then local i = C_QuestLog.GetLogIndexForQuestID(id); return i and i > 0 end
+end
+local function stepIDs(st)
+  local horde = UnitFactionGroup and UnitFactionGroup("player") == "Horde"
+  if st.any then return st.any end
+  local q = st.q
+  if st.cls then q = (CLASSQ[myClass()] or {})[st.cls] end
+  if type(q) == "table" then return {q[horde and 2 or 1]} end
+  return {q}
+end
+-- devuelve por paso: "done", "on" (en el registro) o nil, y el índice del siguiente paso
+local function chain(have)
+  local st, last = {}, 0
+  for i, s in ipairs(STEPS) do
+    for _, id in ipairs(stepIDs(s)) do
+      if id and questDone(id) then st[i] = "done" elseif id and questOn(id) then st[i] = st[i] or "on" end
+    end
+    -- si ya tienes la pieza mejorada, ese paso está hecho
+    if s.give and have then for _, slot in ipairs(s.give) do if have["t5:" .. slot] then st[i] = "done" end end end
+    if st[i] == "done" then last = i end
+  end
+  for i = 1, last do if st[i] ~= "done" then st[i] = "done" end end
+  local nextI
+  for i = 1, #STEPS do if st[i] ~= "done" then nextI = i; break end end
+  return st, nextI
+end
 
--- una celda por conjunto: icono, nombre y dónde está
-local function paint(c, id, w, isT5, set, pc)
+-------------------------------------------------------------------------------
+-- Ventana
+-------------------------------------------------------------------------------
+local win, rows, qrows = nil, {}, {}
+local LABEL = {puesto = "Puesta", mochila = "Mochila", banco = "Banco"}
+local SLOT_W, CELL_W, QW = 74, 286, 330
+
+local function paint(c, id, w, isT5, set, pc, upgraded)
   c.id, c.piece, c.isT5 = id, pc, isT5
   c.icon:SetIcon(icon(id)); c.icon:SetDesaturated(not w)
   c.name:SetText(GII(id) or (((isT5 and set.t05 or set.t0):match("^(%S+)")) .. " · " .. pc[1]))
@@ -65,6 +194,9 @@ local function paint(c, id, w, isT5, set, pc)
   if w then
     c.where:SetText(LABEL[w]); c.where:SetTextColor(GREEN[1], GREEN[2], GREEN[3])
     c.stripe:Show(); c.bg:SetColorTexture(GREEN[1], GREEN[2], GREEN[3], 0.06)
+  elseif upgraded then
+    c.where:SetText("Ya mejorada a la T0.5"); c.where:SetTextColor(0.6, 0.55, 0.75)
+    c.stripe:Hide(); c.bg:SetColorTexture(1, 1, 1, 0)
   else
     c.where:SetText(isT5 and "Falta · cadena T0.5" or ("Falta" .. (pc.boss and (" · " .. pc.boss) or "")))
     c.where:SetTextColor(0.55, 0.5, 0.45)
@@ -72,27 +204,82 @@ local function paint(c, id, w, isT5, set, pc)
   end
 end
 
+local function refreshQuests(have)
+  local st, nextI = chain(have)
+  local y, n = 0, 0
+  local stage = 0
+  local q = win.qlist.child
+  for _, r in ipairs(qrows) do r:Hide() end
+  local function row()
+    n = n + 1
+    local r = qrows[n]
+    if not r then
+      r = CreateFrame("Frame", nil, q); r:SetPoint("LEFT"); r:SetPoint("RIGHT")
+      r.bg = r:CreateTexture(nil, "BACKGROUND"); r.bg:SetAllPoints()
+      r.mark = r:CreateTexture(nil, "ARTWORK"); r.mark:SetSize(12, 12); r.mark:SetPoint("TOPLEFT", 8, -5)
+      r.t = UI.Text(r, 11, false); r.t:SetPoint("TOPLEFT", 26, -4); r.t:SetPoint("RIGHT", -6, 0); r.t:SetJustifyH("LEFT"); r.t:SetWordWrap(false)
+      r.d = UI.Text(r, 10, false, C.dim); r.d:SetPoint("TOPLEFT", r.t, "BOTTOMLEFT", 0, -2); r.d:SetPoint("RIGHT", -8, 0); r.d:SetJustifyH("LEFT"); r.d:SetWordWrap(true)
+      qrows[n] = r
+    end
+    r:ClearAllPoints(); r:SetPoint("TOPLEFT", 0, -y); r:SetPoint("RIGHT", q, "RIGHT", 0, 0)
+    r.mark:Show(); r.d:SetText(""); r.d:Hide(); r.bg:SetColorTexture(0, 0, 0, 0)
+    r:Show()
+    return r
+  end
+  local doneN = 0
+  for i, s in ipairs(STEPS) do
+    if s[1] ~= stage then
+      stage = s[1]
+      local h = row(); h:SetHeight(24); h.mark:Hide()
+      h.t:ClearAllPoints(); h.t:SetPoint("BOTTOMLEFT", 6, 3); h.t:SetPoint("RIGHT", -6, 0)
+      UI.SetFont(h.t, 11, true); h.t:SetText(("%d · %s"):format(stage, STAGES[stage])); h.t:SetTextColor(C.accent[1], C.accent[2], C.accent[3])
+      y = y + 24
+    end
+    local r = row()
+    r.t:ClearAllPoints(); r.t:SetPoint("TOPLEFT", 26, -4); r.t:SetPoint("RIGHT", -6, 0)
+    UI.SetFont(r.t, 11, i == nextI)
+    r.t:SetText(s[2])
+    local hgt = 20
+    if st[i] == "done" then
+      doneN = doneN + 1
+      r.mark:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready"); r.t:SetTextColor(0.5, 0.75, 0.5)
+    elseif i == nextI or st[i] == "on" then
+      r.mark:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcon_1"); r.t:SetTextColor(1, 0.85, 0.4)
+      r.bg:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 0.12)
+      r.d:SetText((st[i] == "on" and "|cff66e070En tu registro.|r " or "") .. s.d); r.d:Show()
+      hgt = 24 + math.max(12, r.d:GetStringHeight() or 12)
+    else
+      r.mark:SetTexture("Interface\\COMMON\\Indicator-Gray"); r.t:SetTextColor(0.6, 0.57, 0.52)
+    end
+    r:SetHeight(hgt); y = y + hgt
+  end
+  q:SetHeight(y + 6)
+  win.qlist.Update()
+  win.qcount:SetText(("%d/%d"):format(doneN, #STEPS))
+end
+
 local function refresh()
   if not win or not win:IsShown() then return end
-  local set = SETS[select(2, UnitClass("player"))]
+  local set = SETS[myClass()]
   if not set then win.sub:SetText("Este personaje aún no tiene conjunto configurado"); return end
   win.h0:SetText(set.t0); win.h5:SetText(set.t05)
+  local have = owned(set)
   local n0, n5 = 0, 0
   for i, pc in ipairs(set.pieces) do
     local r = rows[i]
-    local w0, w5 = where(pc[2]), where(pc[3])
-    if w0 then n0 = n0 + 1 end
-    if w5 then n5 = n5 + 1 end
+    local h0, h5 = have["t0:" .. pc[1]], have["t5:" .. pc[1]]
+    if h0 then n0 = n0 + 1 end
+    if h5 then n5 = n5 + 1 end
     r.slot:SetText(pc[1])
     r.bg:SetColorTexture(1, 1, 1, (i % 2 == 0) and 0.025 or 0)
-    paint(r.c0, pc[2], w0, false, set, pc)
-    paint(r.c5, pc[3], w5, true, set, pc)
+    paint(r.c0, h0 and h0.id or pc[2], h0 and h0.w, false, set, pc, h5 ~= nil)
+    paint(r.c5, h5 and h5.id or pc[3], h5 and h5.w, true, set, pc)
   end
   win.n0:SetText(("%d/8"):format(n0)); win.n5:SetText(("%d/8"):format(n5))
+  pcall(refreshQuests, have)
   win.foot.text:SetText(DB.bankSeen and ("Banco revisado el " .. DB.bankSeen) or "|cffe0a070Abre el banco una vez para contar lo que tienes guardado|r")
 end
 
-local SLOT_W, CELL_W = 74, 286
 local function cell(r, x)
   local c = CreateFrame("Button", nil, r)
   c:SetSize(CELL_W, 37); c:SetPoint("LEFT", x, 0)
@@ -116,9 +303,9 @@ local function cell(r, x)
 end
 
 local function build()
-  local W = SLOT_W + 2 * CELL_W + 14
-  win = UI.Window("RajneeTierFrame", W, 38 + 30 + 8 * 38 + 26, {title = "Conjunto de tier", sub = "Tus dos conjuntos de mazmorra, pieza a pieza", icon = "Interface\\Icons\\INV_Chest_Cloth_47", db = DB})
-  local hd = CreateFrame("Frame", nil, win.body); hd:SetPoint("TOPLEFT"); hd:SetPoint("TOPRIGHT"); hd:SetHeight(30)
+  local W = SLOT_W + 2 * CELL_W + 14 + QW
+  win = UI.Window("RajneeTierFrame", W, 38 + 30 + 8 * 38 + 26 + 40, {title = "Conjunto de tier", sub = "Tus dos conjuntos de mazmorra y la cadena de la T0.5", icon = "Interface\\Icons\\INV_Chest_Cloth_47", db = DB})
+  local hd = CreateFrame("Frame", nil, win.body); hd:SetPoint("TOPLEFT"); hd:SetPoint("TOPRIGHT", -QW, 0); hd:SetHeight(30)
   win.h0 = UI.Text(hd, 12, true, BLUE); win.h0:SetPoint("LEFT", SLOT_W + 8, 0)
   win.n0 = UI.Text(hd, 12, true); win.n0:SetPoint("LEFT", win.h0, "RIGHT", 8, 0)
   win.h5 = UI.Text(hd, 12, true, PURPLE); win.h5:SetPoint("LEFT", SLOT_W + CELL_W + 12, 0)
@@ -127,13 +314,23 @@ local function build()
   win.foot = UI.Footer(win, 26)
   for i = 1, 8 do
     local r = CreateFrame("Frame", nil, win.body)
-    r:SetHeight(37); r:SetPoint("TOPLEFT", 0, -30 - (i - 1) * 38); r:SetPoint("RIGHT", win.body, "RIGHT", 0, 0)
+    r:SetHeight(37); r:SetPoint("TOPLEFT", 0, -30 - (i - 1) * 38); r:SetWidth(SLOT_W + 2 * CELL_W + 8)
     r.bg = r:CreateTexture(nil, "BACKGROUND"); r.bg:SetAllPoints()
     r.slot = UI.Text(r, 11, true, C.dim); r.slot:SetPoint("LEFT", 12, 0)
     r.c0 = cell(r, SLOT_W)
     r.c5 = cell(r, SLOT_W + CELL_W + 4)
     rows[i] = r
   end
+  -- a la derecha: la cadena de misiones
+  local qp = CreateFrame("Frame", nil, win.body)
+  qp:SetPoint("TOPRIGHT", 0, 0); qp:SetPoint("BOTTOMRIGHT", 0, 28); qp:SetWidth(QW - 6)
+  UI.Solid(qp, "BACKGROUND", C.panel or {0.1, 0.09, 0.08}, 0.6):SetAllPoints()
+  local vl = UI.Solid(qp, "ARTWORK", C.line, 1); vl:SetWidth(1); vl:SetPoint("TOPLEFT"); vl:SetPoint("BOTTOMLEFT")
+  local qt = UI.Text(qp, 12, true); qt:SetPoint("TOPLEFT", 12, -8); qt:SetText("Cadena de la T0.5")
+  win.qcount = UI.Text(qp, 12, true, C.accent); win.qcount:SetPoint("LEFT", qt, "RIGHT", 8, 0)
+  local qs = UI.Text(qp, 10, false, C.dim); qs:SetPoint("TOPLEFT", qt, "BOTTOMLEFT", 0, -2)
+  qs:SetText(((UnitFactionGroup and UnitFactionGroup("player") == "Horde") and "Mokvar, Orgrimmar" or "Deliana, Ironforge") .. " · desde nivel 58")
+  win.qlist = UI.Scroll(qp); win.qlist:SetPoint("TOPLEFT", 4, -44); win.qlist:SetPoint("BOTTOMRIGHT", -2, 4)
   win:SetScript("OnShow", refresh)
 end
 
@@ -157,15 +354,20 @@ local function dock(anchor, point, rel, x, y)
   win:Show()
 end
 local function isTier(id)
-  for _, set in pairs(SETS) do for _, pc in ipairs(set.pieces) do if pc[2] == id or pc[3] == id then return true end end end
+  for _, set in pairs(SETS) do
+    for _, pc in ipairs(set.pieces) do if pc[2] == id or pc[3] == id then return true end end
+    local ok, key = pcall(classify, set, select(2, GII(id)))
+    if ok and key then return true end
+  end
 end
--- piezas de mazmorra (Magister's) que te faltan y de las que sé dónde caen
+-- piezas de mazmorra que te faltan (ni la T0 ni su mejora) y de las que sé dónde caen
 local function missing()
-  local set = SETS[select(2, UnitClass("player"))]
+  local set = SETS[myClass()]
   local out = {}
   if not set or not DB then return out end
+  local have = owned(set)
   for _, pc in ipairs(set.pieces) do
-    if pc.dun and not where(pc[2]) then
+    if pc.dun and not have["t0:" .. pc[1]] and not have["t5:" .. pc[1]] then
       out[#out + 1] = {slot = pc[1], id = pc[2], dun = pc.dun, boss = pc.boss, set = set.t0}
     end
   end
@@ -180,7 +382,7 @@ SLASH_RAJNEETIER1 = "/tier"
 SlashCmdList.RAJNEETIER = toggle
 
 local ev = CreateFrame("Frame")
-for _, e in ipairs({"PLAYER_LOGIN", "BANKFRAME_OPENED", "PLAYERBANKSLOTS_CHANGED", "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "GET_ITEM_INFO_RECEIVED"}) do pcall(ev.RegisterEvent, ev, e) end
+for _, e in ipairs({"PLAYER_LOGIN", "BANKFRAME_OPENED", "PLAYERBANKSLOTS_CHANGED", "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "GET_ITEM_INFO_RECEIVED", "QUEST_TURNED_IN", "QUEST_ACCEPTED", "QUEST_LOG_UPDATE"}) do pcall(ev.RegisterEvent, ev, e) end
 local bankOpen, pend
 ev:SetScript("OnEvent", function(_, e)
   if e == "PLAYER_LOGIN" then
@@ -200,7 +402,7 @@ ev:SetScript("OnEvent", function(_, e)
       b:SetScript("OnLeave", function() GameTooltip:Hide() end)
       CharacterFrame:HookScript("OnHide", function() if win and win.docked then win:Hide() end end)
     end)
-    local set = SETS[select(2, UnitClass("player"))]
+    local set = SETS[myClass()]
     if set and C_Item and C_Item.RequestLoadItemDataByID then
       for _, pc in ipairs(set.pieces) do pcall(C_Item.RequestLoadItemDataByID, pc[2]); pcall(C_Item.RequestLoadItemDataByID, pc[3]) end
     end
@@ -214,4 +416,5 @@ end)
 RajneeTierDB = RajneeTierDB or {}
 DB = RajneeTierDB
 DB.bank = DB.bank or {}
+DB.bankHave = DB.bankHave or {}
 end)

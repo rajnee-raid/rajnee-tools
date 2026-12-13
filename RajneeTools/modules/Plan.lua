@@ -319,7 +319,7 @@ local function shoppingList()
 end
 
 local function build()
-  win = UI.Window("RajneePlanFrame", W, 520, {title = "Planificador", sub = "Lo que te falta para llegar a 300", icon = RT.media .. "icon", db = DB, noPoint = true})
+  win = UI.Window("RajneePlanFrame", W, 520, {title = "Profesiones", sub = "Lo que te falta para llegar a 300", icon = RT.media .. "icon", db = DB, noPoint = true})
   win:SetPoint("CENTER")
   local hd = CreateFrame("Frame", nil, win.body); hd:SetPoint("TOPLEFT"); hd:SetPoint("TOPRIGHT"); hd:SetHeight(52)
   UI.Solid(hd, "BACKGROUND", C.panel, 0.8):SetAllPoints()

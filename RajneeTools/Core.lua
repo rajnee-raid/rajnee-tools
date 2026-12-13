@@ -2,7 +2,7 @@
 local ADDON = ...
 RajneeTools = RajneeTools or {}
 local RT = RajneeTools
-RT.version = "1.7.0"
+RT.version = "1.8.0"
 RT.media = "Interface\\AddOns\\" .. ADDON .. "\\media\\"
 RT.modules, RT.order, RT.bodies = {}, {}, {}
 RT.TAG = "|cffd4a24cRajnee|r |cffe8d5b0Tools|r"
@@ -161,4 +161,25 @@ SlashCmdList.RAJNEETOOLS = function(msg)
   if (msg == "maz" or msg == "mazmorras") and RT.Maz then RT.Maz.toggle() return end
   if msg == "mapa" and RT.Moonwells and RT.Moonwells.debug then RT.Moonwells.debug() return end
   RT:ToggleMenu()
+end
+
+-- atajo de teclado (Opciones > Atajos > AddOns); por defecto F12 si está libre
+BINDING_HEADER_RAJNEETOOLS = "Rajnee Tools"
+BINDING_NAME_RAJNEETOOLS_TOGGLE = "Abrir o cerrar Rajnee Tools"
+do
+  local f = CreateFrame("Frame")
+  f:RegisterEvent("PLAYER_LOGIN")
+  f:SetScript("OnEvent", function()
+    C_Timer.After(2, function()
+      RajneeToolsDB = RajneeToolsDB or {}
+      if RajneeToolsDB.f12 or InCombatLockdown() then return end
+      RajneeToolsDB.f12 = true
+      local cur = GetBindingAction and GetBindingAction("F12")
+      if (cur == nil or cur == "") and not (GetBindingKey and GetBindingKey("RAJNEETOOLS_TOGGLE")) then
+        if SetBinding("F12", "RAJNEETOOLS_TOGGLE") then SaveBindings(GetCurrentBindingSet and GetCurrentBindingSet() or 1); RT:Print("F12 abre Rajnee Tools (puedes cambiarlo en Atajos > AddOns).") end
+      elseif cur ~= "RAJNEETOOLS_TOGGLE" and not (GetBindingKey and GetBindingKey("RAJNEETOOLS_TOGGLE")) then
+        RT:Print("F12 ya está ocupada (" .. tostring(cur) .. "). Pon tu tecla en Atajos > AddOns > Rajnee Tools.")
+      end
+    end)
+  end)
 end
