@@ -1,3 +1,1 @@
-- Tier: ventana mucho más compacta (filas de una línea, cadena de la T0.5 más estrecha).
-- Tier: /tier buscar lista las piezas de conjunto que ve el addon.
-- Mazmorras: quitados Royal Seal of Eldre'Thalas y Draconic Infused Emblem.
+- Teclas: Alt+1 abre Sastrería y Alt+2 Encantamiento en tus perfiles.

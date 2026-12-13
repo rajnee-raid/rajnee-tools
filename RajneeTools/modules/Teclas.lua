@@ -57,6 +57,8 @@ local DEFAULTS = {
     ["X"] = {t = "spell", n = "Cone of Cold"},
     ["Z"] = {t = "macro", n = "RT Arcane Power", body = "#showtooltip Arcane Power\n/use 13\n/cast Arcane Power"},
     ["`"] = {t = "spell", n = "Counterspell"},
+    ["ALT-1"] = {t = "spell", n = "Tailoring"},
+    ["ALT-2"] = {t = "spell", n = "Enchanting"},
   },
   ["Escarcha"] = {
     ["1"] = {t = "spell", n = "Fire Blast"},
@@ -109,6 +111,8 @@ local DEFAULTS = {
     ["X"] = {t = "spell", n = "Cone of Cold"},
     ["Z"] = {t = "spell", n = "Ice Barrier"},
     ["`"] = {t = "spell", n = "Counterspell"},
+    ["ALT-1"] = {t = "spell", n = "Tailoring"},
+    ["ALT-2"] = {t = "spell", n = "Enchanting"},
   },
 }
 
@@ -924,6 +928,16 @@ if RT.IsRajnee() and not DB.fill1 then
     if name == "Arcano" or name == "Escarcha" or name:find("^Talentos") then
       p["G"] = nil -- la G es de OPie: no se toca
       for k, e in pairs(FILLS) do local c = {}; for a, b in pairs(e) do c[a] = b end; p[k] = c end
+    end
+  end
+end
+-- profesiones en Alt (diciembre 2026)
+if RT.IsRajnee() and not DB.fill2 then
+  DB.fill2 = true
+  for name, p in pairs(DB.profiles) do
+    if name == "Arcano" or name == "Escarcha" or name:find("^Talentos") then
+      p["ALT-1"] = {t = "spell", n = "Tailoring"}
+      p["ALT-2"] = {t = "spell", n = "Enchanting"}
     end
   end
 end
