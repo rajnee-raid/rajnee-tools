@@ -1,1 +1,3 @@
-- Teclas: Alt+1 abre Sastrería y Alt+2 Encantamiento en tus perfiles.
+- Tier: ventana más alta; cada pieza Sorcerer's lleva el número de la entrega (1-4) en que la consigues.
+- Tier: resumen de las cuatro entregas (qué piezas, en qué paso) bajo la tabla.
+- Tier: los pasos de la cadena van numerados; clic en uno para ver qué tendrás que hacer.

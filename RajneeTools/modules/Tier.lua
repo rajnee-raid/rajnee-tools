@@ -65,6 +65,10 @@ local STEPS = {
   {4, "Saving the Best for Last", cls = "best", give = {"Cabeza", "Pecho"}, d = "Entrega la T0 de cabeza y de pecho."},
 }
 
+-- en qué entrega (y paso) sale cada pieza de la T0.5
+local WAVE = {}
+for i, st in ipairs(STEPS) do if st.give then for _, slot in ipairs(st.give) do WAVE[slot] = {stage = st[1], step = i, quest = st[2]} end end end
+
 local GREEN, BLUE, PURPLE = {0.40, 0.90, 0.45}, UI.Q[3], UI.Q[4]
 local GII = (C_Item and C_Item.GetItemInfo) or GetItemInfo
 local function GIII(x) local f = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant; return f(x) end
@@ -187,6 +191,10 @@ local SLOT_W, CELL_W, QW, RH = 62, 196, 236, 24
 
 local function paint(c, id, w, isT5, set, pc, upgraded)
   c.id, c.piece, c.isT5 = id, pc, isT5
+  local wv = isT5 and WAVE[pc[1]]
+  c.wave = wv
+  c.wbg:SetShown(wv and true or false); c.wn:SetText(wv and wv.stage or "")
+  c.where:ClearAllPoints(); c.where:SetPoint("RIGHT", c, "RIGHT", wv and -26 or -6, 0)
   c.icon:SetIcon(icon(id)); c.icon:SetDesaturated(not w)
   local nm = GII(id) or pc[1]
   local pre = isT5 and set.p5 or set.p0
@@ -207,6 +215,7 @@ local function paint(c, id, w, isT5, set, pc, upgraded)
   end
 end
 
+local refresh
 local function refreshQuests(have)
   local st, nextI = chain(have)
   local y, n = 0, 0
@@ -217,15 +226,17 @@ local function refreshQuests(have)
     n = n + 1
     local r = qrows[n]
     if not r then
-      r = CreateFrame("Frame", nil, q); r:SetPoint("LEFT"); r:SetPoint("RIGHT")
+      r = CreateFrame("Button", nil, q); r:SetPoint("LEFT"); r:SetPoint("RIGHT")
       r.bg = r:CreateTexture(nil, "BACKGROUND"); r.bg:SetAllPoints()
+      local hl = r:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 1, 1, 0.05)
+      r:SetScript("OnClick", function(self) if self.i then win.open[self.i] = not win.open[self.i] or nil; refresh() end end)
       r.mark = r:CreateTexture(nil, "ARTWORK"); r.mark:SetSize(12, 12); r.mark:SetPoint("TOPLEFT", 8, -5)
       r.t = UI.Text(r, 11, false); r.t:SetPoint("TOPLEFT", 26, -4); r.t:SetPoint("RIGHT", -6, 0); r.t:SetJustifyH("LEFT"); r.t:SetWordWrap(false)
       r.d = UI.Text(r, 10, false, C.dim); r.d:SetPoint("TOPLEFT", r.t, "BOTTOMLEFT", 0, -2); r.d:SetPoint("RIGHT", -8, 0); r.d:SetJustifyH("LEFT"); r.d:SetWordWrap(true)
       qrows[n] = r
     end
     r:ClearAllPoints(); r:SetPoint("TOPLEFT", 0, -y); r:SetPoint("RIGHT", q, "RIGHT", 0, 0)
-    r.mark:Show(); r.d:SetText(""); r.d:Hide(); r.bg:SetColorTexture(0, 0, 0, 0)
+    r.mark:Show(); r.d:SetText(""); r.d:Hide(); r.bg:SetColorTexture(0, 0, 0, 0); r.i = nil; r:EnableMouse(false)
     r:Show()
     return r
   end
@@ -239,20 +250,28 @@ local function refreshQuests(have)
       y = y + 24
     end
     local r = row()
+    r.i = i; r:EnableMouse(true)
     r.t:ClearAllPoints(); r.t:SetPoint("TOPLEFT", 26, -4); r.t:SetPoint("RIGHT", -6, 0)
-    UI.SetFont(r.t, 11, i == nextI)
-    r.t:SetText(s[2])
-    local hgt = 20
+    UI.SetFont(r.t, 11, i == nextI or s.give ~= nil)
+    r.t:SetText(i .. ". " .. s[2])
+    local current = i == nextI or st[i] == "on"
+    local lines = {}
+    if s.give then lines[#lines + 1] = "|cffb35aff» T0.5: " .. table.concat(s.give, ", ") .. "|r" end
+    if current or win.open[i] then lines[#lines + 1] = (st[i] == "on" and "|cff66e070En tu registro.|r " or "") .. s.d end
     if st[i] == "done" then
       doneN = doneN + 1
       r.mark:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready"); r.t:SetTextColor(0.5, 0.75, 0.5)
-    elseif i == nextI or st[i] == "on" then
+    elseif current then
       r.mark:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcon_1"); r.t:SetTextColor(1, 0.85, 0.4)
       r.bg:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 0.12)
-      r.d:SetText((st[i] == "on" and "|cff66e070En tu registro.|r " or "") .. s.d); r.d:Show()
-      hgt = 24 + math.max(12, r.d:GetStringHeight() or 12)
     else
       r.mark:SetTexture("Interface\\COMMON\\Indicator-Gray"); r.t:SetTextColor(0.6, 0.57, 0.52)
+      if win.open[i] then r.bg:SetColorTexture(1, 1, 1, 0.04) end
+    end
+    local hgt = 20
+    if #lines > 0 then
+      r.d:SetText(table.concat(lines, "\n")); r.d:Show()
+      hgt = 22 + math.max(12, r.d:GetStringHeight() or 12)
     end
     r:SetHeight(hgt); y = y + hgt
   end
@@ -261,7 +280,7 @@ local function refreshQuests(have)
   win.qcount:SetText(("%d/%d"):format(doneN, #STEPS))
 end
 
-local function refresh()
+function refresh()
   if not win or not win:IsShown() then return end
   local set = SETS[myClass()]
   if not set then win.sub:SetText("Este personaje aún no tiene conjunto configurado"); return end
@@ -280,6 +299,18 @@ local function refresh()
   end
   win.n0:SetText(("%d/8"):format(n0)); win.n5:SetText(("%d/8"):format(n5))
   pcall(refreshQuests, have)
+  local st = chain(have)
+  for k = 1, 4 do
+    local f = win.waves[k]
+    for i, s in ipairs(STEPS) do
+      if s.give and s[1] == k then
+        f.t:SetText(table.concat(s.give, ", "))
+        f.s:SetText(("paso %d de %d · %s"):format(i, #STEPS, s[2]))
+        f.ok:SetShown(st[i] == "done")
+        f.t:SetTextColor(st[i] == "done" and GREEN[1] or C.text[1], st[i] == "done" and GREEN[2] or C.text[2], st[i] == "done" and GREEN[3] or C.text[3])
+      end
+    end
+  end
   win.foot.text:SetText(DB.bankSeen and ("Banco revisado el " .. DB.bankSeen) or "|cffe0a070Abre el banco una vez para contar lo que tienes guardado|r")
 end
 
@@ -290,13 +321,15 @@ local function cell(r, x)
   local hl = c:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 1, 1, 0.05)
   c.stripe = UI.Solid(c, "ARTWORK", GREEN, 1); c.stripe:SetPoint("TOPLEFT"); c.stripe:SetPoint("BOTTOMLEFT"); c.stripe:SetWidth(3)
   c.icon = UI.Icon(c, 20); c.icon:SetPoint("LEFT", 6, 0)
+  c.wbg = UI.Solid(c, "ARTWORK", PURPLE, 0.85); c.wbg:SetSize(14, 14); c.wbg:SetPoint("RIGHT", c, "RIGHT", -6, 0)
+  c.wn = UI.Text(c, 10, true, {1, 1, 1}, "OVERLAY"); c.wn:SetPoint("CENTER", c.wbg, "CENTER", 0, 0)
   c.where = UI.Text(c, 10, false, C.dim); c.where:SetPoint("RIGHT", c, "RIGHT", -6, 0); c.where:SetJustifyH("RIGHT")
   c.name = UI.Text(c, 11, true); c.name:SetPoint("LEFT", c.icon, "RIGHT", 6, 0); c.name:SetPoint("RIGHT", c.where, "LEFT", -4, 0); c.name:SetJustifyH("LEFT"); c.name:SetWordWrap(false)
   c:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. self.id)
     if not self.isT5 and self.piece and self.piece[4] then GameTooltip:AddLine(" "); GameTooltip:AddLine("Cae de: " .. self.piece[4], 0.86, 0.6, 0.42, true) end
-    if self.isT5 then GameTooltip:AddLine(" "); GameTooltip:AddLine("Sale de la cadena de la T0.5 (panel de la derecha).", 0.86, 0.6, 0.42, true) end
+    if self.isT5 and self.wave then GameTooltip:AddLine(" "); GameTooltip:AddLine(("Entrega %d de 4 · paso %d de %d: %s"):format(self.wave.stage, self.wave.step, #STEPS, self.wave.quest), 0.7, 0.45, 1, true) end
     GameTooltip:Show()
   end)
   c:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -308,7 +341,7 @@ end
 
 local function build()
   local W = SLOT_W + 2 * CELL_W + 14 + QW
-  win = UI.Window("RajneeTierFrame", W, 38 + 24 + 8 * (RH + 1) + 26 + 44, {title = "Conjunto de tier", sub = "Tus dos conjuntos de mazmorra y la cadena de la T0.5", icon = "Interface\\Icons\\INV_Chest_Cloth_47", db = DB})
+  win = UI.Window("RajneeTierFrame", W, 520, {title = "Conjunto de tier", sub = "Tus dos conjuntos de mazmorra y la cadena de la T0.5", icon = "Interface\\Icons\\INV_Chest_Cloth_47", db = DB})
   local hd = CreateFrame("Frame", nil, win.body); hd:SetPoint("TOPLEFT"); hd:SetPoint("TOPRIGHT", -QW, 0); hd:SetHeight(24)
   win.h0 = UI.Text(hd, 11, true, BLUE); win.h0:SetPoint("LEFT", SLOT_W + 6, 0)
   win.n0 = UI.Text(hd, 12, true); win.n0:SetPoint("LEFT", win.h0, "RIGHT", 8, 0)
@@ -335,6 +368,21 @@ local function build()
   local qs = UI.Text(qp, 10, false, C.dim); qs:SetPoint("TOPLEFT", qt, "BOTTOMLEFT", 0, -2)
   qs:SetText(((UnitFactionGroup and UnitFactionGroup("player") == "Horde") and "Mokvar, Orgrimmar" or "Deliana, Ironforge") .. " · desde nivel 58")
   win.qlist = UI.Scroll(qp); win.qlist:SetPoint("TOPLEFT", 4, -44); win.qlist:SetPoint("BOTTOMRIGHT", -2, 4)
+  -- debajo: las cuatro entregas de la T0.5
+  local wy = -24 - 8 * (RH + 1) - 14
+  local wt = UI.Text(win.body, 11, true, C.accent); wt:SetPoint("TOPLEFT", 10, wy); wt:SetText("Entregas de la T0.5 (el número morado de cada pieza)")
+  win.waves = {}
+  for k = 1, 4 do
+    local f = CreateFrame("Frame", nil, win.body); f:SetSize(SLOT_W + 2 * CELL_W, 30); f:SetPoint("TOPLEFT", 6, wy - 18 - (k - 1) * 32)
+    f.bg = UI.Solid(f, "BACKGROUND", {1, 1, 1}, 0.03); f.bg:SetAllPoints()
+    f.nb = UI.Solid(f, "ARTWORK", PURPLE, 0.85); f.nb:SetSize(18, 18); f.nb:SetPoint("LEFT", 6, 0)
+    f.n = UI.Text(f, 11, true, {1, 1, 1}, "OVERLAY"); f.n:SetPoint("CENTER", f.nb, "CENTER", 0, 0); f.n:SetText(k)
+    f.t = UI.Text(f, 11, true); f.t:SetPoint("TOPLEFT", 32, -3)
+    f.s = UI.Text(f, 10, false, C.dim); f.s:SetPoint("TOPLEFT", f.t, "BOTTOMLEFT", 0, -1)
+    f.ok = f:CreateTexture(nil, "ARTWORK"); f.ok:SetSize(14, 14); f.ok:SetPoint("RIGHT", -8, 0); f.ok:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready")
+    win.waves[k] = f
+  end
+  win.open = {}
   win:SetScript("OnShow", refresh)
 end
 
