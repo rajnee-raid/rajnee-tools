@@ -1,3 +1,1 @@
-- Tier: ventana más alta; cada pieza Sorcerer's lleva el número de la entrega (1-4) en que la consigues.
-- Tier: resumen de las cuatro entregas (qué piezas, en qué paso) bajo la tabla.
-- Tier: los pasos de la cadena van numerados; clic en uno para ver qué tendrás que hacer.
+- Profesiones: cada receta muestra el nivel de profesión con el que se aprende (verde si ya puedes, naranja si aún no), ordenadas de menor a mayor.

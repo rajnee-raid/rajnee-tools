@@ -14,12 +14,12 @@ local VISION, DREAM, LOTUS, VIAL, FIREBLOOM, ILLUSION, GEE, SBS, LBS, AROD, PEAR
 local VENDOR = {[RUNETHREAD] = 5000, [VIAL] = 500}
 
 -- Planes. steps: {desde, hasta, crafts, receta, {{id, cantidad por craft}, ...}}
--- recipes: {nombre, dónde, coste en cobre (según la guía; se corrige al abrir el entrenador)}
+-- recipes: {nombre, dónde, coste en cobre (según la guía; se corrige al abrir el entrenador), nivel de profesión para aprenderla}
 local PLANS = {
   tailoring = {
     names = {"Tailoring", "Sastrería"}, title = "Sastrería", target = 300,
     steps = {{280, 300, 60, "Runecloth Shoulders", {{BOLT, 7}, {SILK, 2}, {RUGGED, 4}, {RUNETHREAD, 1}}}},
-    recipes = {{"Runecloth Shoulders", "Entrenador de Sastrería (Artisan)", nil}},
+    recipes = {{"Runecloth Shoulders", "Entrenador de Sastrería (Artisan)", nil, 280}},
     bolts = true, -- Bolt of Runecloth: se puede hacer con Runecloth suelto
   },
   enchanting = {
@@ -34,24 +34,24 @@ local PLANS = {
       {299, 300, 1, "Runed Arcanite Rod", {{AROD, 1}, {PEARL, 1}, {ILLUSION, 10}, {GEE, 4}, {SBS, 4}, {LBS, 2}}},
     },
     recipes = {
-      {"Enchant Gloves - Agility", "Entrenador de Encantamiento", nil},
+      {"Enchant Gloves - Agility", "Entrenador de Encantamiento", nil, 225},
       -- Annora (Uldaman): todo de una vez para no volver
-      {"Artisan Enchanting", "Annora · Uldaman", 50000},
-      {"Enchant Chest - Superior Intellect", "Annora · Uldaman", 5400},
-      {"Enchant Shield - Greater Spirit", "Annora · Uldaman", 5400},
-      {"Enchant Boots - Agility", "Annora · Uldaman", 5800},
-      {"Enchant 2H Weapon - Greater Impact", "Annora · Uldaman", 6200},
-      {"Enchant Bracer - Greater Strength", "Annora · Uldaman", 6200},
-      {"Enchant Chest - Stats", "Annora · Uldaman", 6200},
-      {"Enchant Weapon - Greater Striking", "Annora · Uldaman", 6200},
-      {"Enchant Gloves - Minor Haste", "Annora · Uldaman", 6500},
-      {"Enchanted Leather", "Annora · Uldaman", 100},
-      {"Enchanted Thorium", "Annora · Uldaman", 100},
+      {"Artisan Enchanting", "Annora · Uldaman", 50000, 200},
+      {"Enchant Chest - Superior Intellect", "Annora · Uldaman", 5400, 230},
+      {"Enchant Shield - Greater Spirit", "Annora · Uldaman", 5400, 230},
+      {"Enchant Boots - Agility", "Annora · Uldaman", 5800, 235},
+      {"Enchant 2H Weapon - Greater Impact", "Annora · Uldaman", 6200, 240},
+      {"Enchant Bracer - Greater Strength", "Annora · Uldaman", 6200, 240},
+      {"Enchant Chest - Stats", "Annora · Uldaman", 6200, 245},
+      {"Enchant Weapon - Greater Striking", "Annora · Uldaman", 6200, 245},
+      {"Enchant Gloves - Minor Haste", "Annora · Uldaman", 6500, 250},
+      {"Enchanted Leather", "Annora · Uldaman", 100, 250},
+      {"Enchanted Thorium", "Annora · Uldaman", 100, 250},
       -- Fórmulas de vendedor de la guía
-      {"Lesser Mana Oil", "Kania · Silithus (posada, arriba)", 10000},
-      {"Wizard Oil", "Kania · Silithus (posada, arriba)", 20000},
-      {"Enchant Shield - Greater Stamina", "Daniel Bartlett · Undercity", 12000},
-      {"Runed Arcanite Rod", "Lorelae Wintersong · Moonglade", 22000},
+      {"Lesser Mana Oil", "Kania · Silithus (posada, arriba)", 10000, 250},
+      {"Wizard Oil", "Kania · Silithus (posada, arriba)", 20000, 275},
+      {"Enchant Shield - Greater Stamina", "Daniel Bartlett · Undercity", 12000, 265},
+      {"Runed Arcanite Rod", "Lorelae Wintersong · Moonglade", 22000, 290},
     },
   },
 }
@@ -176,13 +176,14 @@ local function compute(key, plan, rank, kind)
   -- recetas
   local recs, recCost = {}, 0
   for _, r in ipairs(plan.recipes) do
-    local name, where, cost = r[1], r[2], r[3]
+    local name, where, cost, skill = r[1], r[2], r[3], r[4]
     local isKnown = known[name] ~= nil or (DB.trainer[name] and DB.trainer[name].known)
     if name:find("^Artisan") and rank and rank > 225 then isKnown = true end
     local c = (DB.trainer[name] and DB.trainer[name].cost) or cost
-    recs[#recs + 1] = {name = name, where = where, cost = c, known = isKnown, real = DB.trainer[name] ~= nil}
+    recs[#recs + 1] = {name = name, where = where, cost = c, known = isKnown, real = DB.trainer[name] ~= nil, skill = skill}
     if not isKnown then recCost = recCost + (c or 0) end
   end
+  table.sort(recs, function(a, b) return (a.skill or 0) < (b.skill or 0) end)
   return {steps = steps, rows = rows, matCost = matCost, recs = recs, recCost = recCost}
 end
 
@@ -271,16 +272,21 @@ local function render(key, plan, rank, res)
   -- recetas
   if #res.recs > 0 then
     y = y + 6
-    h = add("head"); h.h:SetText("RECETAS  ·  cómpralas todas de una vez"); h.bg:SetColorTexture(0, 0, 0, 0)
+    h = add("head"); h.h:SetText("RECETAS  ·  [nivel para aprenderla]"); h.bg:SetColorTexture(0, 0, 0, 0)
     for _, rc in ipairs(res.recs) do
       local r = add("text")
-      r.a:SetText(rc.name)
-      if rc.known then r.a:SetTextColor(0.5, 0.47, 0.42) end
+      local col = rc.known and "8a8075" or ((rc.skill and rank and rank >= rc.skill) and "66e673" or "e0a050")
+      r.a:SetText(rc.skill and ("|cff%s[%d]|r  %s"):format(col, rc.skill, rc.name) or rc.name)
+      if rc.known then r.a:SetTextColor(0.5, 0.47, 0.42) else r.a:SetTextColor(C.text[1], C.text[2], C.text[3]) end
       r.b:SetText(rc.where)
       r.c:SetText(rc.known and "|cff66e673la tienes|r |TInterface\\RaidFrame\\ReadyCheck-Ready:13:13|t" or (rc.cost and (UI.Money(rc.cost, 11) .. (rc.real and "" or " |cff8a8075*|r")) or "|cffaa8866¿precio?|r"))
       r.tip = function()
         GameTooltip:SetText(rc.name, 1, 1, 1)
         GameTooltip:AddLine(rc.where, C.accent[1], C.accent[2], C.accent[3])
+        if rc.skill then
+          local ok = rank and rank >= rc.skill
+          GameTooltip:AddLine(("Se aprende con %d de profesión%s"):format(rc.skill, rc.known and "" or (ok and ": ya puedes." or (" (te faltan " .. (rc.skill - (rank or 0)) .. ")."))), ok and 0.4 or 0.88, ok and 0.9 or 0.63, ok and 0.45 or 0.31, true)
+        end
         GameTooltip:AddLine(rc.real and "Precio leído del entrenador." or "* Precio según la guía: se corrige solo cuando abras el entrenador.", 0.7, 0.7, 0.7, true)
       end
     end
