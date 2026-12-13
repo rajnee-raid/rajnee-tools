@@ -1,1 +1,2 @@
-- Fórmulas: el buscador entiende inglés y español (intellect, honored, raid, mage…) y no le importan los acentos.
+- Profesiones: la ventana pegada a la profesión tiene el mismo alto que la ventana de la profesión.
+- Sastrería: pestaña «Recetas» con las recetas buenas de nivel alto que te faltan y dónde se consiguen (mismo buscador, filtro de mago y agrupar por fuente o hueco). A 300 se abre esta pestaña.

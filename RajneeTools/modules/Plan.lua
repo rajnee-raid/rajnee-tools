@@ -17,7 +17,7 @@ local VENDOR = {[RUNETHREAD] = 5000, [VIAL] = 500}
 -- recipes: {nombre, dónde, coste en cobre (según la guía; se corrige al abrir el entrenador), nivel de profesión para aprenderla}
 local PLANS = {
   tailoring = {
-    names = {"Tailoring", "Sastrería"}, title = "Sastrería", target = 300,
+    names = {"Tailoring", "Sastrería"}, title = "Sastrería", target = 300, formulas = true,
     steps = {{280, 300, 60, "Runecloth Shoulders", {{BOLT, 7}, {SILK, 2}, {RUGGED, 4}, {RUNETHREAD, 1}}}},
     recipes = {{"Runecloth Shoulders", "Entrenador de Sastrería (Artisan)", nil, 280}},
     bolts = true, -- Bolt of Runecloth: se puede hacer con Runecloth suelto
@@ -135,16 +135,84 @@ local FORMULAS = {
   {"Enchant Gloves - Superior Agility", nil, "Ahn'Qiraj", "raid", false},
   {"Enchant Gloves - Threat", nil, "Ahn'Qiraj", "raid", false},
 }
+
+-- Recetas de Sastrería de nivel alto: {receta, efecto, dónde, tipo, para mago, hueco}
+-- Fuentes: zockify.com (recetas de Forever con skill y fuente) y conquestcapped.com.
+local TAILORING = {
+  {"Robe of the Archmage", nil, "drop en Blackrock Spire", "drop", true, "Pecho"},
+  {"Belt of the Archmage", nil, "drop en Dire Maul", "drop", true, "Cintura"},
+  {"Gloves of Spell Mastery", nil, "drops de mazmorra", "drop", true, "Manos"},
+  {"Wizardweave Robe", nil, "drop de mazmorra", "drop", true, "Pecho"},
+  {"Wizardweave Turban", nil, "Dark Caster · Eastern Plaguelands", "drop", true, "Cabeza"},
+  {"Inferno Gloves", nil, "drop de mazmorra", "drop", true, "Manos"},
+  {"Mooncloth Robe", "lleva 4 Mooncloth", "drop de mazmorra y tienda", "drop", true, "Pecho"},
+  {"Mooncloth Circlet", nil, "Molten Core, Blackrock Spire, Zul'Gurub y más", "drop", true, "Cabeza"},
+  {"Mooncloth Shoulders", nil, "drop del mundo", "drop", true, "Hombros"},
+  {"Mooncloth Vest", nil, "drop del mundo", "drop", true, "Pecho"},
+  {"Mooncloth Gloves", nil, "drop de mazmorra", "drop", true, "Manos"},
+  {"Truefaith Vestments", nil, "drop en Stratholme", "drop", false, "Pecho"},
+  {"Robe of the Void", nil, "drop en Scholomance", "drop", false, "Pecho"},
+  {"Felcloth Robe", nil, "drop del mundo", "drop", false, "Pecho"},
+  {"Felcloth Shoulders", nil, "drop del mundo", "drop", false, "Hombros"},
+  {"Felcloth Gloves", nil, "drop de mazmorra", "drop", false, "Manos"},
+  {"Runed Stygian Leggings", nil, "drops", "drop", false, "Piernas"},
+  {"Runed Stygian Belt", nil, "drops", "drop", false, "Cintura"},
+  {"Runed Stygian Boots", nil, "drops", "drop", false, "Pies"},
+  {"Cloak of Warding", nil, "drop de mazmorra", "drop", false, "Capa"},
+  {"Ghostweave Hood", nil, "drop de mazmorra", "drop", false, "Cabeza"},
+  {"Earthenweave Crown", nil, "Searing Ghoul · Western Plaguelands", "drop", false, "Cabeza"},
+  {"Bottomless Bag", "bolsa", "drop del mundo", "drop", true, "Bolsas"},
+  {"Big Bag of Enchantment", "bolsa de Encantamiento", "drop de mazmorra", "drop", true, "Bolsas"},
+  {"Mooncloth Bag", "bolsa", "drop del mundo", "drop", true, "Bolsas"},
+  {"Bottomless Reagent Bag", "bolsa de reactivos", "Venom Belcher · Stratholme (~4 %)", "drop", true, "Bolsas"},
+  {"Flarecore Gloves", nil, "Lokhtos Darkbargainer · Blackrock Depths · Thorium Brotherhood Amistoso", "rep", true, "Manos"},
+  {"Flarecore Mantle", nil, "Lokhtos Darkbargainer · Blackrock Depths · Thorium Brotherhood Honrado", "rep", true, "Hombros"},
+  {"Flarecore Robe", nil, "Lokhtos Darkbargainer · Blackrock Depths · Thorium Brotherhood Honrado", "rep", true, "Pecho"},
+  {"Flarecore Leggings", nil, "Lokhtos Darkbargainer · Blackrock Depths · Thorium Brotherhood Reverenciado", "rep", true, "Piernas"},
+  {"Wisdom of the Timbermaw", nil, "Timbermaw Hold · Honrado", "rep", true, "Cintura"},
+  {"Mantle of the Timbermaw", nil, "Timbermaw Hold · Reverenciado", "rep", true, "Hombros"},
+  {"Mooncloth Reagent Bag", "bolsa de reactivos", "Barkskin Burrow Honrado y tienda", "rep", true, "Bolsas"},
+  {"Argent Boots", nil, "Argent Dawn · Honrado", "rep", false, "Pies"},
+  {"Argent Shoulders", nil, "Argent Dawn · Reverenciado", "rep", false, "Hombros"},
+  {"Satchel of Cenarius", "bolsa de hierbas", "Cenarion Circle · Reverenciado", "rep", false, "Bolsas"},
+  {"Sylvan Crown", nil, "Mishta · Silithus · Cenarion Circle Honrado", "rep", false, "Cabeza"},
+  {"Sylvan Shoulders", nil, "Mishta · Silithus · Cenarion Circle Amistoso", "rep", false, "Hombros"},
+  {"Sylvan Vest", nil, "Mishta · Silithus · Cenarion Circle Reverenciado", "rep", false, "Pecho"},
+  {"Gaea's Embrace", nil, "Mishta · Silithus · Cenarion Circle Reverenciado", "rep", false, "Capa"},
+  {"Manaflare Pants", "pieza de conjunto única", "Aisarra Nightmeadow · necesita 3 Malleable Essence of Nature", "rep", true, "Piernas"},
+  {"Manaflare Gloves", "pieza de conjunto única", "Aisarra Nightmeadow · necesita 3 Malleable Essence of Nature", "rep", true, "Manos"},
+  {"Manaflare Mantle", "pieza de conjunto única", "Aisarra Nightmeadow · necesita 3 Malleable Essence of Nature", "rep", true, "Hombros"},
+  {"Manaflare Boots", "pieza de conjunto única", "Aisarra Nightmeadow · necesita 3 Malleable Essence of Nature", "rep", true, "Pies"},
+  {"Robes of Fiery Devastation", "épica de nivel 60", "fuente aún desconocida", "unknown", true, "Pecho"},
+  {"Mana-infused Cord", nil, "fuente aún desconocida", "unknown", true, "Cintura"},
+  {"Rime-encrusted Boots", nil, "fuente aún desconocida", "unknown", true, "Pies"},
+  {"Flarecore Wraps", nil, "fuente aún desconocida", "unknown", true, "Muñecas"},
+  {"Fel Cape", nil, "fuente aún desconocida", "unknown", false, "Capa"},
+  {"Cloak of Earth and Sky", nil, "fuente aún desconocida", "unknown", false, "Capa"},
+  {"Felblood Soul Bag", nil, "fuente aún desconocida", "unknown", false, "Bolsas"},
+  {"Core Felcloth Bag", nil, "fuente aún desconocida", "unknown", false, "Bolsas"},
+  {"Bloodvine Vest", nil, "Zandalar Tribe · Reverenciado", "raid", true, "Pecho"},
+  {"Bloodvine Leggings", nil, "Zandalar Tribe · Honrado", "raid", true, "Piernas"},
+  {"Bloodvine Boots", nil, "Zandalar Tribe · Amistoso", "raid", true, "Pies"},
+}
+local LISTS = {enchanting = FORMULAS, tailoring = TAILORING}
+local SOURCES = {enchanting = "conquestcapped.com, method.gg", tailoring = "zockify.com, conquestcapped.com"}
 local CAT = {favor = "MERCHANT'S FAVOR", rep = "REPUTACIÓN Y TIENDAS", drop = "DROPS", unknown = "SIN FUENTE CONOCIDA", raid = "BANDA"}
 local CAT_ORDER = {"favor", "rep", "drop", "unknown", "raid"}
 local CAT_SHORT = {favor = "Favor", rep = "Reputación", drop = "Drop", unknown = "Sin fuente", raid = "Banda"}
 local CAT_COL = {favor = {0.93, 0.75, 0.35}, rep = {0.45, 0.75, 1}, drop = {0.55, 0.85, 0.5}, unknown = {0.6, 0.57, 0.52}, raid = {0.8, 0.5, 1}}
 local SLOTS = {{"2H Weapon", "Arma a dos manos"}, {"Weapon", "Arma"}, {"Off Hand", "Mano izquierda"}, {"Shield", "Escudo"}, {"Necklace", "Cuello"},
   {"Cloak", "Capa"}, {"Chest", "Pecho"}, {"Bracer", "Muñecas"}, {"Gloves", "Manos"}, {"Boots", "Pies"}}
-local function slotOf(name)
-  local s = name:match("^Enchant (.-) %- ")
-  for i, sl in ipairs(SLOTS) do if s == sl[1] then return i, sl[2] end end
-  return #SLOTS + 1, "Aceites"
+local ORDER = {"Arma a dos manos", "Arma", "Mano izquierda", "Escudo", "Cabeza", "Cuello", "Hombros", "Capa", "Pecho", "Muñecas", "Manos", "Cintura", "Piernas", "Pies", "Bolsas", "Aceites"}
+local function slotOf(f)
+  local label = f[6]
+  if not label then
+    local s = f[1]:match("^Enchant (.-) %- ")
+    label = "Aceites"
+    for _, sl in ipairs(SLOTS) do if s == sl[1] then label = sl[2] end end
+  end
+  for i, l in ipairs(ORDER) do if l == label then return i, label end end
+  return #ORDER + 1, label
 end
 -- texto en el que se busca: español e inglés, sin acentos
 local EN = {["intelecto"] = "intellect", ["espíritu"] = "spirit", ["fuerza"] = "strength", ["agilidad"] = "agility", ["aguante"] = "stamina",
@@ -454,9 +522,10 @@ end
 -- pestaña Fórmulas: lo que aún no tienes y dónde se consigue
 local function renderFormulas()
   local known = {}
-  for n in pairs(DB.known.enchanting or {}) do known[norm(n)] = true end
+  local key = current.key
+  for n in pairs(DB.known[key] or {}) do known[norm(n)] = true end
   for n, t in pairs(DB.trainer) do if t.known then known[norm(n)] = true end end
-  local haveKnown = next(DB.known.enchanting or {}) ~= nil
+  local haveKnown = next(DB.known[key] or {}) ~= nil
   local mageOnly, showRaid = DB.mageOnly ~= false, DB.showRaid
   local i, y = 0, 0
   local function row(head)
@@ -479,10 +548,10 @@ local function renderFormulas()
   local bySlot = DB.groupBy == "slot"
   -- lo que entra en la lista
   local list, owned = {}, 0
-  for _, f in ipairs(FORMULAS) do
+  for _, f in ipairs(LISTS[key] or {}) do
     if (f[4] ~= "raid" or showRaid) and (f[5] or not mageOnly) then
       if known[norm(f[1])] then owned = owned + 1
-      elseif q == "" or haystack(f, select(2, slotOf(f[1]))):find(q, 1, true) then
+      elseif q == "" or haystack(f, select(2, slotOf(f))):find(q, 1, true) then
         list[#list + 1] = f
       end
     end
@@ -491,7 +560,7 @@ local function renderFormulas()
   local groups, order = {}, {}
   for _, f in ipairs(list) do
     local key, label, col
-    if bySlot then local si, sl = slotOf(f[1]); key, label, col = si, sl, C.accent
+    if bySlot then local si, sl = slotOf(f); key, label, col = si, sl, C.accent
     else for k, c in ipairs(CAT_ORDER) do if c == f[4] then key = k end end; label, col = CAT[f[4]], CAT_COL[f[4]] end
     if not groups[key] then groups[key] = {label = label, col = col, items = {}}; order[#order + 1] = key end
     table.insert(groups[key].items, f)
@@ -508,7 +577,7 @@ local function renderFormulas()
     for _, f in ipairs(g.items) do
       local r = row(false)
       local name = f[1]:gsub("^Enchant ", "")
-      if bySlot then name = name:gsub("^.- %- ", "") end
+      if bySlot and not f[6] then name = name:gsub("^.- %- ", "") end
       r.a:SetText(name .. (f[2] and ("  |cff8a8075" .. f[2] .. "|r") or ""))
       local cc = CAT_COL[f[4]]
       r.b:SetText(bySlot and (("|cff%02x%02x%02x%s|r  ·  %s"):format(math.floor(cc[1] * 255), math.floor(cc[2] * 255), math.floor(cc[3] * 255), CAT_SHORT[f[4]], f[3])) or f[3])
@@ -523,17 +592,18 @@ local function renderFormulas()
   if missing == 0 then local r = row(false); r.a:SetText(q ~= "" and "Nada coincide con la búsqueda." or "|cff66e673Tienes todas las fórmulas de esta lista.|r"); r.b:SetText("") end
   for j = i + 1, #pool do pool[j]:Hide() end
   content:SetHeight(math.max(1, y)); scroll.Update()
-  win.title:SetText("Encantamiento  ·  fórmulas")
-  win.lbl:SetText("FÓRMULAS QUE TE FALTAN")
+  win.title:SetText(current.plan.title .. "  ·  " .. (key == "tailoring" and "recetas" or "fórmulas"))
+  win.lbl:SetText(key == "tailoring" and "RECETAS QUE TE FALTAN" or "FÓRMULAS QUE TE FALTAN")
   win.total:SetText(missing .. (mageOnly and " para mago" or ""))
   win.split:SetText(owned .. " de la lista ya las tienes" .. (showRaid and "" or "   ·   sin banda"))
-  win.foot.text:SetText(haveKnown and "Lo que sabes se lee al abrir Encantamiento  ·  fuentes: conquestcapped.com, method.gg" or "|cffe0a070Abre Encantamiento una vez para saber qué fórmulas ya tienes|r")
+  win.foot.text:SetText(haveKnown and ("Lo que sabes se lee al abrir " .. current.plan.title .. "  ·  fuentes: " .. SOURCES[key]) or ("|cffe0a070Abre " .. current.plan.title .. " una vez para saber qué recetas ya tienes|r"))
 end
 
 local function setTab(tab)
   win.tab = tab
   local f = tab == "formulas"
   win.tabLevel:SetActive(not f); win.tabForm:SetActive(f)
+  win.tabForm.text:SetText(current and current.key == "tailoring" and "Recetas" or "Fórmulas")
   for _, b in ipairs(win.levelBtns) do b:SetShown(not f) end
   for _, b in ipairs(win.formBtns) do b:SetShown(f) end
   win.mageBtn:SetText(DB.mageOnly ~= false and "Solo mago: sí" or "Solo mago: no")
@@ -637,7 +707,12 @@ local function onProfession()
   win.tab = done and "formulas" or "level"
   local pf = profFrame()
   win.docked = pf ~= nil
-  if pf then win:ClearAllPoints(); win:SetPoint("TOPLEFT", pf, "TOPRIGHT", pf == TradeSkillFrame and -30 or 4, pf == TradeSkillFrame and -12 or 0) end
+  if pf then
+    local x, top, bottom = pf == TradeSkillFrame and -30 or 4, pf == TradeSkillFrame and -12 or 0, pf == TradeSkillFrame and 72 or 0
+    win:ClearAllPoints()
+    win:SetPoint("TOPLEFT", pf, "TOPRIGHT", x, top)
+    win:SetPoint("BOTTOMLEFT", pf, "BOTTOMRIGHT", x, bottom) -- mismo alto que la ventana de la profesión
+  end
   win.auto = true
   win:Show(); refresh()
 end
@@ -682,7 +757,7 @@ SlashCmdList.RAJNEEPLAN = function(msg)
   if rank == 1 then rank = plan.steps[1][1] end
   current = {key = key, plan = plan, rank = rank, kind = nil}
   if not win then build() end
-  win.tab = (plan.formulas and (rank >= plan.target or msg:find("form"))) and "formulas" or "level"
+  win.tab = (plan.formulas and (rank >= plan.target or msg:find("form") or msg:find("recet"))) and "formulas" or "level"
   win.auto = false
   if win.docked then win.docked = false; win:ClearAllPoints(); if DB.pos then win:SetPoint(DB.pos[1], UIParent, DB.pos[2], DB.pos[3], DB.pos[4]) else win:SetPoint("CENTER") end end
   win:Show(); refresh()
