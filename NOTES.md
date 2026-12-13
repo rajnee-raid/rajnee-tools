@@ -1,1 +1,1 @@
-- Profesiones: botón «Elegir» que muestra una casilla en cada material y receta; lo desmarcado no cuenta en el total, ni en las unidades, ni en la lista de Auctionator. «Todo» vuelve a marcarlo todo.
+- Nuevo módulo Cajas Artisan (/cajas): las 8 Waylaid Crates Artisan, la opción más barata de llenar cada una con precios de subasta y lo que ya tienes, y un orden de cuál completar antes.

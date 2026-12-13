@@ -74,6 +74,15 @@ RT:RegisterModule({
 })
 
 RT:RegisterModule({
+  key = "cajas", embed = true, name = "Cajas Artisan", icon = "Interface\\Icons\\INV_Crate_04",
+  tagline = "Qué Waylaid Crate Artisan llenar y con qué, al menor coste",
+  desc = "Las 8 Waylaid Crates de nivel Artisan con todas sus opciones de relleno. Para cada caja calcula lo que te falta de cada opción (contando mochila y banco) y lo que cuesta en la subasta, y marca la más barata. Las cajas se ordenan de más fácil a más difícil: primero las que ya puedes llenar con lo que tienes, después por lo que te cuesta cada punto de Merchant's Favor. Clic en una caja para ver todas sus opciones.",
+  cmds = {{"/cajas", "Abrir o cerrar la ventana"}},
+  note = "Opciones de relleno de timesaver.gg. El Favor de las cajas Artisan (20 y 40) son informes de jugadores. Precios de Auctionator o TSM.",
+  actions = function() return {{type = "button", label = "Abrir", fn = function() if RT.Cajas then RT:OpenHere("RajneeCajasFrame", RT.Cajas.toggle) end end}} end,
+})
+
+RT:RegisterModule({
   key = "botin", name = "Vender o desencantar", icon = "Interface\\Icons\\INV_Enchant_DustIllusion",
   tagline = "Una línea en el tooltip: qué da más oro",
   desc = "En el tooltip de armas y armaduras verdes, azules y moradas añade una sola línea con lo que más oro te da: |cffffffffblanco|r para vender al vendedor, |cffffd100amarillo|r para desencantar y |cff59bfffazul|r para subastar (descontando el 5 % de la subasta). Desencantar solo aparece si tienes Encantamiento, y subastar solo si el objeto no está ligado. El valor de desencantar sale de TSM si lo tienes; si no, de las tablas de desencantar de Classic con los precios de Auctionator.",
