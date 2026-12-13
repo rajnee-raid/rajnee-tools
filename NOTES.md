@@ -1,2 +1,1 @@
-- Profesiones: la ventana pegada a la profesión tiene el mismo alto que la ventana de la profesión.
-- Sastrería: pestaña «Recetas» con las recetas buenas de nivel alto que te faltan y dónde se consiguen (mismo buscador, filtro de mago y agrupar por fuente o hueco). A 300 se abre esta pestaña.
+- Nuevo módulo Reputación (/repu): cuánto te falta para Honrado con Durotar Supply and Logistics y los pasos más baratos (writs que lleves, Merchant's Favor con la caja más barata, Forged Delivery Receipts y cajas vacías), con el paso actual resaltado.

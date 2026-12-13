@@ -74,6 +74,15 @@ RT:RegisterModule({
 })
 
 RT:RegisterModule({
+  key = "reputacion", embed = true, name = "Reputación", icon = "Interface\\Icons\\INV_Misc_Note_02",
+  tagline = "Llegar a Honrado con tu campamento de comercio por lo más barato",
+  desc = "Lee tu reputación con Durotar Supply and Logistics (o la Azeroth Commerce Authority) y te dice, paso a paso, lo que te falta para Honrado: primero los Sealed Writs que lleves en la mochila, luego cuánto Merchant's Favor necesitas, cuántos Forged Delivery Receipt (15 Favor, +50 de reputación cada uno) y cuántas Waylaid Crate vacías comprar. El Favor lo calcula con la caja Artisan más barata de llenar ahora mismo (módulo Cajas). El paso en el que estás sale resaltado y se actualiza solo.",
+  cmds = {{"/repu", "Abrir o cerrar la ventana"}},
+  note = "Reputación de los writs según lo que has visto en el juego (Journeyman 75, Expert 125, Artisan 200; +10 % con Legacy). Recibos: 15 Favor y +50, según varias guías de Forever.",
+  actions = function() return {{type = "button", label = "Abrir", fn = function() if RT.Rep then RT:OpenHere("RajneeRepFrame", RT.Rep.toggle) end end}} end,
+})
+
+RT:RegisterModule({
   key = "cajas", embed = true, name = "Cajas Artisan", icon = "Interface\\Icons\\INV_Crate_04",
   tagline = "Qué Waylaid Crate Artisan llenar y con qué, al menor coste",
   desc = "Las 8 Waylaid Crates de nivel Artisan con todas sus opciones de relleno. Para cada caja calcula lo que te falta de cada opción (contando mochila y banco) y lo que cuesta en la subasta, y marca la más barata. Las cajas se ordenan de más fácil a más difícil: primero las que ya puedes llenar con lo que tienes, después por lo que te cuesta cada punto de Merchant's Favor. Clic en una caja para ver todas sus opciones.",

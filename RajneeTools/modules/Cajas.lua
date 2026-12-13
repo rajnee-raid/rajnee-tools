@@ -187,7 +187,19 @@ local function toggle()
   if not win then build() end
   if win:IsShown() then win:Hide() else win:Show() end
 end
-RT.Cajas = {toggle = toggle}
+-- para otros módulos: la caja que da el Favor más barato ahora mismo
+local function cheapestFavor()
+  local ok, res = pcall(compute)
+  if not ok then return end
+  local best
+  for _, cr in ipairs(res) do
+    if cr.best and cr.best.cost and cr.best.cost > 0 and (not best or cr.perFavor < best.perFavor) then best = cr end
+  end
+  local ready = {}
+  for _, cr in ipairs(res) do if cr.best and cr.best.cost == 0 then ready[#ready + 1] = cr end end
+  return best, ready
+end
+RT.Cajas = {toggle = toggle, cheapestFavor = cheapestFavor}
 
 SLASH_RAJNEECAJAS1 = "/cajas"
 SlashCmdList.RAJNEECAJAS = toggle
