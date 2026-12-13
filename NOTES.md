@@ -1,2 +1,3 @@
-- Tier: la ventana enseña los dos conjuntos a la vez, Magister's (T0) y Sorcerer's (T0.5), cada uno con su recuento X/8 y dónde tienes cada pieza (puesta, mochila o banco).
-- Mazmorras: las piezas de tier que te faltan son las Magister's que aún no tienes, aunque ya tengas la Sorcerer's de ese hueco.
+- Menú: los módulos con ventana (Teclas, Tier, QuestBolsa, Despensa, Planificador) se abren directamente al elegirlos. Su ficha (activar, descripción, comandos) está en el botón «Info» junto al título.
+- Moonwells: se dibujan en el mapa de OpenMap usando su API (por encima de su arte, y se recolocan al mover o hacer zoom). Interruptor «Moonwells (Mooncloth)» en el menú Mostrar de OpenMap.
+- Arreglado un error al abrir el mapa del mundo.

@@ -21,7 +21,7 @@ RT:RegisterModule({
 })
 
 RT:RegisterModule({
-  key = "questbolsa", name = "QuestBolsa", icon = "Interface\\Icons\\INV_Misc_Bag_10",
+  key = "questbolsa", embed = true, name = "QuestBolsa", icon = "Interface\\Icons\\INV_Misc_Bag_10",
   tagline = "Objetos de quest que puedes tirar",
   desc = "Lista los objetos de quest de tus bolsas y te dice cuáles puedes tirar con seguridad (todas sus quests entregadas), cuáles pide una quest que aún no has cogido y cuáles son llaves o herramientas. Usa la base de datos de Questie para Forever.",
   cmds = {{"/qb", "Abrir o cerrar el panel"}, {"/qb auto", "Abrirlo al abrir las bolsas si hay algo que tirar"}, {"/qb reset", "Recolocar la ventana"}},
@@ -36,7 +36,7 @@ RT:RegisterModule({
 })
 
 RT:RegisterModule({
-  key = "despensa", name = "Despensa", icon = "Interface\\Icons\\INV_Potion_41",
+  key = "despensa", embed = true, name = "Despensa", icon = "Interface\\Icons\\INV_Potion_41",
   tagline = "Consumibles con precio y rendimiento por oro",
   desc = "Consumibles de mago por sección con el precio de la subasta (último escaneo de Auctionator o TSM) y cuánto rinde cada oro: Spell Power por hora, maná o daño por cada moneda de oro.",
   cmds = {{"/desp", "Abrir o cerrar la ventana"}, {"/desp reset", "Recolocar la ventana"}},
@@ -66,7 +66,7 @@ RT:RegisterModule({
 })
 
 RT:RegisterModule({
-  key = "tier", name = "Tier", icon = "Interface\\Icons\\INV_Chest_Cloth_47",
+  key = "tier", embed = true, name = "Tier", icon = "Interface\\Icons\\INV_Chest_Cloth_47",
   tagline = "Qué piezas de tu conjunto de mazmorra (T0 y T0.5) ya tienes",
   desc = "Ventana con las 8 piezas del conjunto de tu clase: Magister's (T0) y Sorcerer's (T0.5) en el mago, Wildheart y Feralheart en el druida. Te dice si cada una la llevas puesta, está en la mochila o en el banco, o te falta, y de qué jefe cae. Solo cuentan las piezas del conjunto: Magister Cowl, por ejemplo, no. El banco se apunta cada vez que lo abres.",
   cmds = {{"/tier", "Abrir o cerrar la ventana"}},
@@ -87,7 +87,7 @@ RT:RegisterModule({
 })
 
 RT:RegisterModule({
-  key = "plan", private = true, name = "Planificador", icon = "Interface\\Icons\\INV_Misc_Note_01",
+  key = "plan", embed = true, private = true, name = "Planificador", icon = "Interface\\Icons\\INV_Misc_Note_01",
   tagline = "Lo que falta para subir Sastrería y Encantamiento a 300",
   desc = "Al abrir Sastrería o Encantamiento aparece una ventana al lado con los pasos que te quedan, los materiales que necesitas, cuántos tienes entre bolsas y banco y cuántos te faltan, las recetas por comprar y el oro total. Sastrería: 60 Runecloth Shoulders para 280-300 (el Runecloth suelto cuenta como Bolts). Encantamiento: la guía de wow-professions para Forever, con todas las recetas de Annora en Uldaman.",
   cmds = {{"/plan sastreria", "Ver el plan sin abrir la profesión"}, {"/plan encantamiento", "Ídem para Encantamiento"}},
@@ -99,7 +99,7 @@ RT:RegisterModule({
 })
 
 RT:RegisterModule({
-  key = "teclas", name = "Teclas", icon = "Interface\\Icons\\INV_Misc_Key_03",
+  key = "teclas", embed = true, name = "Teclas", icon = "Interface\\Icons\\INV_Misc_Key_03",
   tagline = "Perfiles de teclas por spec, con teclado y copiar/pegar",
   desc = "Una ventana con un teclado (sin modificador, Shift, Ctrl y Alt) que enseña qué hace cada tecla en tu perfil. Arrastra hechizos o macros de la lista (o de tu libro de hechizos, barras o bolsas) a una tecla; clic derecho para vaciarla. «Aplicar teclas» pone tus atajos como en el perfil; «Aplicar + barras» además coloca cada cosa en tus barras de acción. «Copiar» y «Pegar» pasan perfiles como texto. «Capturar mis teclas» crea un perfil con lo que tienes puesto.",
   cmds = {{"/teclas", "Abrir o cerrar la ventana"}},

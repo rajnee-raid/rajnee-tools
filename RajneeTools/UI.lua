@@ -4,7 +4,7 @@ local C = RT.C
 local W, H, SIDE = 1340, 760, 230
 
 local menu, sideItems, content, selected = nil, {}, nil, "home"
-local scroller, holder, embedded
+local scroller, holder, embedded, infoBtn
 
 local function tex(parent, layer, r, g, b, a)
   local t = parent:CreateTexture(nil, layer or "BACKGROUND"); t:SetColorTexture(r, g, b, a or 1); return t
@@ -221,6 +221,7 @@ function RT:RestoreEmbedded()
   embedded = nil
   f:Hide(); f:SetParent(UIParent); f:SetFrameStrata(f.origStrata or "HIGH")
   if f.close then f.close:Show() end
+  if infoBtn then infoBtn:Hide() end
   f.docked = false
   f:ClearAllPoints()
   local p = f.dbpos and f.dbpos.pos
@@ -244,13 +245,43 @@ function RT:OpenHere(frameName, opener, force)
   f.docked = true
   if f.close then f.close:Hide() end
   f:Show(); scroller:Hide(); holder:Show()
+  -- botón «info» al lado del título: la ficha del módulo (activar, descripción, comandos)
+  if not infoBtn then
+    infoBtn = CreateFrame("Button", nil, holder)
+    infoBtn:SetSize(52, 20)
+    infoBtn.bg = tex(infoBtn, "BACKGROUND", C.panel[1], C.panel[2], C.panel[3], 1); infoBtn.bg:SetAllPoints()
+    local bd = tex(infoBtn, "BORDER", C.line[1], C.line[2], C.line[3], 1); bd:SetPoint("TOPLEFT", -1, 1); bd:SetPoint("BOTTOMRIGHT", 1, -1)
+    infoBtn.bg:SetDrawLayer("ARTWORK")
+    local hl = tex(infoBtn, "HIGHLIGHT", 1, 1, 1, 0.08); hl:SetAllPoints()
+    local t = font(infoBtn, "GameFontHighlightSmall", C.text[1], C.text[2], C.text[3]); t:SetPoint("CENTER"); t:SetText("Info")
+    infoBtn:SetScript("OnClick", function() RT:Select(selected, true) end)
+    infoBtn:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText("Ficha del módulo", 1, 1, 1); GameTooltip:AddLine("Activarlo o apagarlo, qué hace y sus comandos.", 0.8, 0.8, 0.8, true); GameTooltip:Show() end)
+    infoBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  end
+  infoBtn:SetParent(f.header or f)
+  infoBtn:SetFrameLevel((f:GetFrameLevel() or 1) + 30)
+  infoBtn:ClearAllPoints()
+  if f.title then infoBtn:SetPoint("LEFT", f.title, "LEFT", (f.title:GetStringWidth() or 60) + 12, 0) else infoBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -10, -10) end
+  infoBtn:Show()
   embedded = f
   selected = key; self:RefreshSide()
 end
 
-function RT:Select(key)
+-- info = true enseña la ficha; si no, los módulos con ventana se abren directamente
+function RT:Select(key, info)
   self:RestoreEmbedded()
   selected = key
+  local m = key ~= "home" and RT.modules[key]
+  if not info and m and m.embed and m.running and m.actions then
+    local ok, acts = pcall(m.actions)
+    local a = ok and acts and acts[1]
+    if a and a.type == "button" and a.fn then
+      showModule(key) -- la ficha queda debajo por si la ventana no se puede abrir
+      content:SetHeight(400)
+      a.fn()
+      if embedded then return end
+    end
+  end
   local y = (key == "home") and showHome() or showModule(key)
   content:SetHeight(math.max(1, -(y or -400) + 16))
   scroller:SetVerticalScroll(0); scroller.Update()

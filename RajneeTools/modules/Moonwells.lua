@@ -55,6 +55,22 @@ local function posOn(mapID, w)
   if ok2 and pos then local x, y = pos:GetXY(); if x and x >= 0 and x <= 1 and y >= 0 and y <= 1 then return x, y end end
 end
 
+-- OpenMap (mapa sin costuras): su API pública, versión 2 o más
+local function OM()
+  local om = rawget(_G, "OpenMapAPI")
+  if type(om) == "table" and om.major == 1 and (om.version or 0) >= 2 and om.IsStitched then
+    local ok, on = pcall(om.IsStitched); if ok and on then return om end
+  end
+end
+-- posición en el lienzo cuando se ve el mapa de OpenMap: zona del pozo -> mundo -> mapa de debajo
+local function posOM(om, mapID, w)
+  local zid = zoneID[w[1]]; if not zid then return end
+  local ok, u, v = pcall(om.WorldFromMap, zid, w[2] / 100, w[3] / 100); if not ok or not u then return end
+  local ok2, x, y = pcall(om.MapFromWorld, mapID, u, v); if not ok2 or not x then return end
+  if x < -1 or x > 2 or y < -1 or y > 2 then return end -- lejos de la vista
+  return x, y
+end
+
 local function factionColor(f)
   local mine = UnitFactionGroup and UnitFactionGroup("player")
   if f == "n" then return {0.40, 0.90, 0.45}, "Se puede usar sin problemas" end
@@ -102,10 +118,15 @@ local function refresh()
   local scale = (WorldMapFrame.GetCanvasScale and WorldMapFrame:GetCanvasScale()) or 1
   local info = C_Map.GetMapInfo and C_Map.GetMapInfo(mapID)
   local isZone = not (info and Enum and Enum.UIMapType and info.mapType == Enum.UIMapType.Continent)
-  local size = (isZone and 22 or 14) / scale
+  local om = OM()
+  local size = ((om or isZone) and 22 or 14) / scale
+  -- por encima del dibujo de OpenMap: si no, su arte tapa los pines (aparecían y se iban)
+  local level = (canvas:GetFrameLevel() or 1) + 2000
+  if om and om.ArtTopLevel then local ok, top = pcall(om.ArtTopLevel); if ok and top then level = math.max(level, top + 20) end end
   local n = 0
   for _, w in ipairs(WELLS) do
-    local x, y = posOn(mapID, w)
+    local x, y
+    if om then x, y = posOM(om, mapID, w) else x, y = posOn(mapID, w) end
     if x then
       n = n + 1
       local b = pin(n)
@@ -114,10 +135,28 @@ local function refresh()
       b.ring:SetColorTexture(col[1], col[2], col[3], 1)
       b:SetSize(size, size)
       b:ClearAllPoints(); b:SetPoint("CENTER", canvas, "TOPLEFT", x * cw, -y * ch)
-      b:SetFrameLevel((canvas:GetFrameLevel() or 1) + 2000)
+      b:SetFrameLevel(level)
       b.want = true
       b:Show()
     end
+  end
+end
+
+local update -- se define más abajo
+local omHooked
+local function hookOM()
+  local om = rawget(_G, "OpenMapAPI")
+  if omHooked or type(om) ~= "table" or om.major ~= 1 or not om.RegisterCallback then return end
+  omHooked = {}
+  local function r() pcall(refresh) end
+  pcall(om.RegisterCallback, omHooked, "OpenMap_ViewChanged", r)
+  pcall(om.RegisterCallback, omHooked, "OpenMap_StitchedChanged", r)
+  -- interruptor en el menú «Mostrar» de OpenMap
+  if om.RegisterMenuToggle then
+    pcall(om.RegisterMenuToggle, "RajneeTools", {id = "moonwells", label = "Moonwells (Mooncloth)", section = "Rajnee Tools",
+      icon = "Interface\\Icons\\INV_Fabric_Moonrag_01",
+      get = function() return RT:Enabled("moonwells") end,
+      set = function(on) RT:SetEnabled("moonwells", on); update() end})
   end
 end
 
@@ -185,7 +224,8 @@ local function hbdRefresh()
   return true
 end
 
-local function update()
+function update()
+  pcall(hookOM)
   if not HBDP and LibStub then HBDP = LibStub("HereBeDragons-Pins-2.0", true) end
   if HBDP then pcall(hbdRefresh) end -- minimapa
   pcall(refresh)                      -- mapa del mundo
