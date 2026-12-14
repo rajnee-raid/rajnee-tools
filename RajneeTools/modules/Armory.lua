@@ -75,14 +75,16 @@ local function stats(link)
       local v
       -- golpe y crítico: «with spells», «with all spells and attacks», «+1% Spell Hit», «Hit Rating»…
       local lt = t:lower()
-      local pct = tonumber(lt:match("by (%d+)%%") or lt:match("^%+(%d+)%%") or lt:match("(%d+)%%"))
+      -- ojo: Forever escribe decimales («by 1.0%»)
+      local pct = tonumber(lt:match("by ([%d%.]+)%%") or lt:match("^%+([%d%.]+)%%") or lt:match("([%d%.]+)%%"))
       if pct and lt:find("chance to hit") or (pct and lt:find("hit") and not lt:find("critical") and not lt:find("crit")) then
         local both = lt:find("all spells and attacks") or lt:find("spells and attacks")
-        if both then add("shit", pct); add("hit", pct)
+        -- «chance to hit by X%» sin más en Forever vale para hechizos y ataques
+        if both or not (lt:find("spell") or lt:find("attack") or lt:find("melee") or lt:find("ranged")) then add("shit", pct); add("hit", pct)
         elseif lt:find("spell") then add("shit", pct) else add("hit", pct) end
       elseif pct and (lt:find("critical strike") or lt:find("crit")) then
         local both = lt:find("all spells and attacks") or lt:find("spells and attacks")
-        if both then add("scrit", pct); add("crit", pct)
+        if both or not (lt:find("spell") or lt:find("attack") or lt:find("melee") or lt:find("ranged")) then add("scrit", pct); add("crit", pct)
         elseif lt:find("spell") then add("scrit", pct) else add("crit", pct) end
       end
       v = t:match("Increases damage and healing done by magical spells and effects by up to (%d+)"); if v then add("sp", tonumber(v)) end
@@ -183,9 +185,10 @@ local function totals(inv, useSim)
   end
   return t
 end
+local function num(v) v = math.floor(v * 10 + 0.5) / 10; return (v == math.floor(v)) and tostring(math.floor(v)) or tostring(v) end
 local function fmtDelta(d, pct)
   if not d or d == 0 then return "|cff8a80750|r" end
-  local s = (d > 0 and "+" or "") .. d .. (pct and "%" or "")
+  local s = (d > 0 and "+" or "") .. num(d) .. (pct and "%" or "")
   return d > 0 and ("|cff66e673" .. s .. "|r") or ("|cffff6b5e" .. s .. "|r")
 end
 local function deltaLines(a, b) -- b - a
@@ -233,7 +236,7 @@ local function debugItem(link)
   RT:Print("texto de " .. link .. ":")
   for _, t in ipairs(tipLines(link)) do print("   " .. t) end
   local parts = {}
-  for _, st in ipairs(STATS) do local v = stats(link)[st[1]]; if v then parts[#parts + 1] = st[2] .. " " .. v .. (st[3] or "") end end
+  for _, st in ipairs(STATS) do local v = stats(link)[st[1]]; if v then parts[#parts + 1] = st[2] .. " " .. num(v) .. (st[3] or "") end end
   RT:Print("entiendo: " .. (#parts > 0 and table.concat(parts, ", ") or "nada"))
 end
 
@@ -308,7 +311,7 @@ local function render()
       local key = st[1] == "shit" or st[1] == "hit"
       l.bg:SetColorTexture(1, 0.82, 0.3, key and 0.12 or ((n % 2 == 0) and 0.03 or 0))
       local pct = st[3] or ""
-      l.n:SetText(st[2]); l.a:SetText(va .. pct); l.b:SetText(any and (vb .. pct) or "")
+      l.n:SetText(st[2]); l.a:SetText(num(va) .. pct); l.b:SetText(any and (num(vb) .. pct) or "")
       l.d:SetText(any and fmtDelta(vb - va, st[3]) or "")
       l:Show()
     end

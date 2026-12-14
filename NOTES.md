@@ -1,1 +1,1 @@
-- Armory: reconoce el golpe y el crítico en todas sus formas («with spells», «with all spells and attacks», «+X% Spell Hit»…); golpe arriba del todo y resaltado; estadísticas con letra más grande; línea con el golpe con hechizos que te da el juego; Alt+clic en una pieza muestra en el chat lo que lee.
+- Armory: lee los porcentajes con decimales («by 1.0%») y cuenta «chance to hit» / «critical strike» sin más como golpe y crítico de hechizos y ataques.
