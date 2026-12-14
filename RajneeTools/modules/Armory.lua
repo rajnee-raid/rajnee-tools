@@ -439,12 +439,13 @@ local function build()
   local W, H = LEFT_W + STAT_W + 10, 38 + 30 + #SLOTS * (ROW_H + 1) + 30
   win = UI.Window("RajneeArmoryFrame", W, H, {title = "Armory", sub = "Todo tu equipo por hueco · clic en una pieza para probarla", icon = "Interface\\Icons\\INV_Chest_Cloth_17", db = DB})
   -- cabecera de la lista
-  local hd = UI.Text(win.body, 10, true, C.dim); hd:SetPoint("TOPLEFT", 12, -10); hd:SetText("HUECO                    PUESTO      EN LA MOCHILA Y EL BANCO  (B = banco, 2 = del otro hueco)")
-  local reset = UI.Button(win.body, "Quitar pruebas", 110, 20, 10); reset:SetPoint("TOPLEFT", LEFT_W - 116, -6)
+  local OX = STAT_W + 8 -- la lista va a la derecha; las estadísticas, a la izquierda
+  local hd = UI.Text(win.body, 10, true, C.dim); hd:SetPoint("TOPLEFT", OX + 8, -10); hd:SetText("HUECO                    PUESTO      EN LA MOCHILA Y EL BANCO  (B = banco, 2 = del otro hueco)")
+  local reset = UI.Button(win.body, "Quitar pruebas", 110, 20, 10); reset:SetPoint("TOPLEFT", OX + LEFT_W - 116, -6)
   reset:SetScript("OnClick", function() wipe(sim); refresh() end)
   for i = 1, #SLOTS do
     local r = CreateFrame("Frame", nil, win.body)
-    r:SetSize(LEFT_W - 8, ROW_H); r:SetPoint("TOPLEFT", 4, -30 - (i - 1) * (ROW_H + 1))
+    r:SetSize(LEFT_W - 8, ROW_H); r:SetPoint("TOPLEFT", OX + 4, -30 - (i - 1) * (ROW_H + 1))
     r.bg = r:CreateTexture(nil, "BACKGROUND"); r.bg:SetAllPoints()
     r.label = UI.Text(r, 11, true, C.dim); r.label:SetPoint("LEFT", 8, 0)
     -- lo que llevas: con fondo propio
@@ -456,7 +457,7 @@ local function build()
   end
   -- estadísticas
   win.stats = CreateFrame("Frame", nil, win.body)
-  win.stats:SetPoint("TOPLEFT", LEFT_W + 2, -4); win.stats:SetPoint("BOTTOMRIGHT", -4, 200)
+  win.stats:SetPoint("TOPLEFT", 4, -4); win.stats:SetPoint("BOTTOMRIGHT", win.body, "BOTTOMLEFT", STAT_W + 4, 200)
   UI.Solid(win.stats, "BACKGROUND", C.panel, 0.7):SetAllPoints()
   local st = UI.Text(win.stats, 14, true); st:SetPoint("TOPLEFT", 10, -6); st:SetText("Estadísticas")
   win.statHead = UI.Text(win.stats, 11, true, C.dim); win.statHead:SetPoint("TOPRIGHT", -10, -9)
@@ -473,7 +474,7 @@ local function build()
   win.statRows = {}
   -- conjuntos
   local gs = CreateFrame("Frame", nil, win.body)
-  gs:SetPoint("TOPLEFT", win.stats, "BOTTOMLEFT", 0, -6); gs:SetPoint("BOTTOMRIGHT", -4, 28)
+  gs:SetPoint("TOPLEFT", win.stats, "BOTTOMLEFT", 0, -6); gs:SetPoint("BOTTOMRIGHT", win.body, "BOTTOMLEFT", STAT_W + 4, 28)
   UI.Solid(gs, "BACKGROUND", C.panel, 0.7):SetAllPoints()
   local gt = UI.Text(gs, 12, true); gt:SetPoint("TOPLEFT", 8, -6); gt:SetText("Conjuntos guardados")
   local eb = CreateFrame("EditBox", nil, gs, "InputBoxTemplate"); eb:SetSize(170, 20); eb:SetPoint("TOPLEFT", 14, -26); eb:SetAutoFocus(false)

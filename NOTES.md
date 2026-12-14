@@ -1,1 +1,1 @@
-- Armory: lee el golpe de tus talentos (Arcane Focus, Elemental Precision… desde su tooltip) y muestra el golpe total por escuela; campo para meter golpe extra a mano.
+- Armory: estadísticas y conjuntos a la izquierda, piezas a la derecha (los tooltips ya no tapan las estadísticas).
