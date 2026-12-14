@@ -105,6 +105,45 @@ local function stats(link)
 end
 
 -------------------------------------------------------------------------------
+-- Golpe que dan los talentos (se lee del tooltip de cada talento que tengas)
+-------------------------------------------------------------------------------
+local SCHOOL_ES = {arcane = "Arcano", fire = "Fuego", frost = "Escarcha", shadow = "Sombras", nature = "Naturaleza", holy = "Sagrado", all = "todo"}
+local function talentHit()
+  local out, found = {}, {}
+  if not (GetNumTalentTabs and GetNumTalents and GetTalentInfo) then return out, found end
+  if not scanTip then scanTip = CreateFrame("GameTooltip", "RajneeArmoryScan", nil, "GameTooltipTemplate") end
+  for tab = 1, GetNumTalentTabs() do
+    for i = 1, GetNumTalents(tab) do
+      local name, _, _, _, rank = GetTalentInfo(tab, i)
+      if name and rank and rank > 0 then
+        scanTip:SetOwner(WorldFrame, "ANCHOR_NONE"); scanTip:ClearLines()
+        if pcall(scanTip.SetTalent, scanTip, tab, i) then
+          for l = 1, scanTip:NumLines() do
+            local fs = _G["RajneeArmoryScanTextLeft" .. l]; local t = fs and fs:GetText()
+            if t then
+              local lt = t:lower()
+              local schools, v = lt:match("resist your (.-) spells by ([%d%.]+)%%")
+              if not schools then schools, v = lt:match("chance to hit with (.-) spells by ([%d%.]+)%%") end
+              if not schools then v = lt:match("chance to hit with spells by ([%d%.]+)%%"); if v then schools = "all" end end
+              if schools and v then
+                v = tonumber(v)
+                local any
+                for key in pairs(SCHOOL_ES) do if key ~= "all" and schools:find(key) then out[key] = (out[key] or 0) + v; any = true end end
+                if not any then out.all = (out.all or 0) + v end
+                found[#found + 1] = ("%s %d/%s: %s%%"):format(name, rank, select(6, GetTalentInfo(tab, i)) or "?", v)
+                break
+              end
+            end
+          end
+        end
+        scanTip:Hide()
+      end
+    end
+  end
+  return out, found
+end
+
+-------------------------------------------------------------------------------
 -- Qué tienes
 -------------------------------------------------------------------------------
 local GIII = function(x) local f = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant; return f(x) end
@@ -316,7 +355,36 @@ local function render()
       l:Show()
     end
   end
+  -- golpe total con talentos y lo que metas a mano
+  local th = talentHit()
+  local manual = CDB.manualHit or 0
+  local schools = {}
+  for k in pairs(th) do if k ~= "all" then schools[#schools + 1] = k end end
+  table.sort(schools)
+  if #schools == 0 then schools = {"all"} end
+  for _, sch in ipairs(schools) do
+    n = n + 1
+    local l = win.statRows[n]
+    if not l then
+      l = CreateFrame("Frame", nil, win.stats); l:SetHeight(21)
+      l.bg = l:CreateTexture(nil, "BACKGROUND"); l.bg:SetAllPoints()
+      l.n = UI.Text(l, 14, false); l.n:SetPoint("LEFT", 4, 0)
+      l.a = UI.Text(l, 14, true); l.a:SetPoint("RIGHT", -120, 0); l.a:SetJustifyH("RIGHT")
+      l.b = UI.Text(l, 14, true); l.b:SetPoint("RIGHT", -60, 0); l.b:SetJustifyH("RIGHT")
+      l.d = UI.Text(l, 14, true); l.d:SetPoint("RIGHT", -2, 0); l.d:SetJustifyH("RIGHT")
+      win.statRows[n] = l
+    end
+    l:ClearAllPoints(); l:SetPoint("TOPLEFT", 8, -30 - (n - 1) * 21 - 8); l:SetPoint("RIGHT", win.stats, "RIGHT", -8, 0)
+    l.bg:SetColorTexture(0.4, 0.9, 0.45, 0.12)
+    local extra = (th[sch] or 0) + (th.all or 0) * (sch ~= "all" and 1 or 0) + manual
+    local va, vb = (a.shit or 0) + extra, (b.shit or 0) + extra
+    l.n:SetText("|cff66e673Golpe total|r" .. (sch ~= "all" and (" · " .. SCHOOL_ES[sch]) or ""))
+    l.a:SetText(num(va) .. "%"); l.b:SetText(any and (num(vb) .. "%") or ""); l.d:SetText(any and fmtDelta(vb - va, "%") or "")
+    l:Show()
+  end
   for j = n + 1, #win.statRows do win.statRows[j]:Hide() end
+  local _, found = talentHit()
+  win.talentLine:SetText((#found > 0 and ("Talentos: " .. table.concat(found, " · ")) or "Talentos: no veo ninguno que dé golpe") .. (manual ~= 0 and ("  ·  a mano: " .. num(manual) .. "%") or ""))
   win.statHead:SetText(any and "Llevas      Prueba     Dif." or "Llevas")
   local gm = GetSpellHitModifier and GetSpellHitModifier()
   win.gameHit:SetText(gm and ("El juego te da |cffffffff%s%%|r de golpe con hechizos por equipo y talentos"):format(gm) or "")
@@ -388,11 +456,20 @@ local function build()
   end
   -- estadísticas
   win.stats = CreateFrame("Frame", nil, win.body)
-  win.stats:SetPoint("TOPLEFT", LEFT_W + 2, -4); win.stats:SetPoint("BOTTOMRIGHT", -4, 214)
+  win.stats:SetPoint("TOPLEFT", LEFT_W + 2, -4); win.stats:SetPoint("BOTTOMRIGHT", -4, 200)
   UI.Solid(win.stats, "BACKGROUND", C.panel, 0.7):SetAllPoints()
   local st = UI.Text(win.stats, 14, true); st:SetPoint("TOPLEFT", 10, -6); st:SetText("Estadísticas")
   win.statHead = UI.Text(win.stats, 11, true, C.dim); win.statHead:SetPoint("TOPRIGHT", -10, -9)
   win.gameHit = UI.Text(win.stats, 11, false, C.dim); win.gameHit:SetPoint("BOTTOMLEFT", 10, 8); win.gameHit:SetPoint("RIGHT", -10, 0); win.gameHit:SetJustifyH("LEFT")
+  win.talentLine = UI.Text(win.stats, 11, false, C.dim); win.talentLine:SetPoint("BOTTOMLEFT", win.gameHit, "TOPLEFT", 0, 4); win.talentLine:SetPoint("RIGHT", -110, 0); win.talentLine:SetJustifyH("LEFT"); win.talentLine:SetWordWrap(true)
+  -- golpe extra a mano
+  local mh = CreateFrame("EditBox", nil, win.stats, "InputBoxTemplate"); mh:SetSize(40, 20); mh:SetPoint("BOTTOMRIGHT", -12, 26); mh:SetAutoFocus(false)
+  local ml = UI.Text(win.stats, 11, false, C.dim); ml:SetPoint("RIGHT", mh, "LEFT", -8, 0); ml:SetText("Golpe a mano %")
+  mh:SetText(CDB.manualHit and num(CDB.manualHit) or "0")
+  local function saveHit(self) CDB.manualHit = tonumber((self:GetText() or ""):gsub(",", ".")) or 0; self:ClearFocus(); refresh() end
+  mh:SetScript("OnEnterPressed", saveHit); mh:SetScript("OnEditFocusLost", saveHit)
+  mh:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText("Golpe extra a mano", 1, 1, 1); GameTooltip:AddLine("Se suma al golpe total: por si algún talento, buff o racial no lo leo solo.", 0.8, 0.8, 0.8, true); GameTooltip:Show() end)
+  mh:SetScript("OnLeave", function() GameTooltip:Hide() end)
   win.statRows = {}
   -- conjuntos
   local gs = CreateFrame("Frame", nil, win.body)

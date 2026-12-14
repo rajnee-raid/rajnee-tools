@@ -1,1 +1,1 @@
-- Armory: lee los porcentajes con decimales («by 1.0%») y cuenta «chance to hit» / «critical strike» sin más como golpe y crítico de hechizos y ataques.
+- Armory: lee el golpe de tus talentos (Arcane Focus, Elemental Precision… desde su tooltip) y muestra el golpe total por escuela; campo para meter golpe extra a mano.
