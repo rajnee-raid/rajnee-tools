@@ -26,10 +26,10 @@ local PROF = {
 
 -- estadísticas: clave, nombre, formato
 local STATS = {
+  {"shit", "Golpe con hechizos", "%"}, {"hit", "Golpe", "%"}, {"scrit", "Crítico con hechizos", "%"}, {"crit", "Crítico", "%"},
   {"int", "Intelecto"}, {"sta", "Aguante"}, {"spi", "Espíritu"}, {"str", "Fuerza"}, {"agi", "Agilidad"}, {"armor", "Armadura"},
   {"sp", "Poder con hechizos"}, {"sp_fire", "Daño de Fuego"}, {"sp_frost", "Daño de Escarcha"}, {"sp_arcane", "Daño Arcano"},
   {"sp_shadow", "Daño de Sombras"}, {"sp_nature", "Daño de Naturaleza"}, {"sp_holy", "Daño Sagrado"}, {"heal", "Sanación"},
-  {"shit", "Golpe con hechizos", "%"}, {"scrit", "Crítico con hechizos", "%"}, {"hit", "Golpe", "%"}, {"crit", "Crítico", "%"},
   {"mp5", "Maná cada 5 s"}, {"pen", "Penetración de hechizos"}, {"ap", "Poder de ataque"}, {"def", "Defensa"},
   {"r_fire", "Resist. Fuego"}, {"r_frost", "Resist. Escarcha"}, {"r_arcane", "Resist. Arcana"}, {"r_shadow", "Resist. Sombras"}, {"r_nature", "Resist. Naturaleza"},
 }
@@ -73,10 +73,18 @@ local function stats(link)
       local rn, rs = t:match("^%+(%d+) (%a+) Resistance$"); if rn and SCHOOL[rs] then add("r_" .. SCHOOL[rs], tonumber(rn)) end
       local ar = t:match("^(%d+) Armor$"); if ar then add("armor", tonumber(ar)) end
       local v
-      v = t:match("Improves your chance to hit with spells by (%d+)%%"); if v then add("shit", tonumber(v)) end
-      v = t:match("Improves your chance to get a critical strike with spells by (%d+)%%"); if v then add("scrit", tonumber(v)) end
-      v = t:match("^Improves your chance to hit by (%d+)%%"); if v then add("hit", tonumber(v)) end
-      v = t:match("^Improves your chance to get a critical strike by (%d+)%%"); if v then add("crit", tonumber(v)) end
+      -- golpe y crítico: «with spells», «with all spells and attacks», «+1% Spell Hit», «Hit Rating»…
+      local lt = t:lower()
+      local pct = tonumber(lt:match("by (%d+)%%") or lt:match("^%+(%d+)%%") or lt:match("(%d+)%%"))
+      if pct and lt:find("chance to hit") or (pct and lt:find("hit") and not lt:find("critical") and not lt:find("crit")) then
+        local both = lt:find("all spells and attacks") or lt:find("spells and attacks")
+        if both then add("shit", pct); add("hit", pct)
+        elseif lt:find("spell") then add("shit", pct) else add("hit", pct) end
+      elseif pct and (lt:find("critical strike") or lt:find("crit")) then
+        local both = lt:find("all spells and attacks") or lt:find("spells and attacks")
+        if both then add("scrit", pct); add("crit", pct)
+        elseif lt:find("spell") then add("scrit", pct) else add("crit", pct) end
+      end
       v = t:match("Increases damage and healing done by magical spells and effects by up to (%d+)"); if v then add("sp", tonumber(v)) end
       local sch; sch, v = t:match("Increases damage done by (%a+) spells and effects by up to (%d+)"); if sch and SCHOOL[sch] then add("sp_" .. SCHOOL[sch], tonumber(v)) end
       v = t:match("Increases healing done by spells and effects by up to (%d+)"); if v then add("heal", tonumber(v)) end
@@ -220,6 +228,15 @@ local function paintButton(b, link, where)
   b.tag:SetText(where == "banco" and "B" or where == "otro hueco" and "2" or "")
 end
 
+-- Alt+clic: qué texto lee el addon de esa pieza y qué entiende (para afinar)
+local function debugItem(link)
+  RT:Print("texto de " .. link .. ":")
+  for _, t in ipairs(tipLines(link)) do print("   " .. t) end
+  local parts = {}
+  for _, st in ipairs(STATS) do local v = stats(link)[st[1]]; if v then parts[#parts + 1] = st[2] .. " " .. v .. (st[3] or "") end end
+  RT:Print("entiendo: " .. (#parts > 0 and table.concat(parts, ", ") or "nada"))
+end
+
 local function showTip(self)
   if not self.link then return end
   GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -232,6 +249,7 @@ local function showTip(self)
     for _, l in ipairs(d) do GameTooltip:AddDoubleLine(l[1], fmtDelta(l[2], l[3])) end
     if self.where then GameTooltip:AddLine("En: " .. self.where, 0.6, 0.6, 0.6) end
     GameTooltip:AddLine(self.isSim and "Clic: volver a lo que llevas" or "Clic: probar esta pieza", 0.5, 0.8, 1)
+    GameTooltip:AddLine("Alt+clic: ver en el chat qué estadísticas leo", 0.5, 0.5, 0.5)
   end
   GameTooltip:Show()
 end
@@ -250,7 +268,7 @@ local function render()
     paintButton(r.eq, d.eq)
     r.eq.vs, r.eq.isSim, r.eq.where = nil, false, "puesto"
     r.eq.sel:SetShown(sim[slot] == nil or sim[slot] == d.eq)
-    r.eq:SetScript("OnClick", function() sim[slot] = nil; refresh() end)
+    r.eq:SetScript("OnClick", function(self) if IsAltKeyDown() and self.link then debugItem(self.link) return end sim[slot] = nil; refresh() end)
     for j = 1, #r.cand do r.cand[j]:Hide() end
     local shown = 0
     for j, c in ipairs(d.list) do
@@ -261,7 +279,7 @@ local function render()
       b.vs = d.eq or false; b.where = c.where
       local on = sim[slot] == c.link
       b.isSim = on; b.sel:SetShown(on)
-      b:SetScript("OnClick", function() if sim[slot] == c.link then sim[slot] = nil else sim[slot] = c.link end; refresh() end)
+      b:SetScript("OnClick", function() if IsAltKeyDown() then debugItem(c.link) return end if sim[slot] == c.link then sim[slot] = nil else sim[slot] = c.link end; refresh() end)
       b:Show(); shown = j
     end
     r.more:SetText(#d.list > maxCand and ("+" .. (#d.list - maxCand)) or (#d.list == 0 and "|cff5a5550nada más|r" or ""))
@@ -274,18 +292,21 @@ local function render()
   local n = 0
   for _, st in ipairs(STATS) do
     local va, vb = a[st[1]] or 0, b[st[1]] or 0
-    if va ~= 0 or vb ~= 0 then
+    if va ~= 0 or vb ~= 0 or st[1] == "shit" then
       n = n + 1
       local l = win.statRows[n]
       if not l then
-        l = CreateFrame("Frame", nil, win.stats); l:SetHeight(17); l:SetPoint("LEFT", 8, 0); l:SetPoint("RIGHT", -8, 0)
-        l.n = UI.Text(l, 11, false); l.n:SetPoint("LEFT")
-        l.a = UI.Text(l, 11, true); l.a:SetPoint("RIGHT", -110, 0); l.a:SetJustifyH("RIGHT")
-        l.b = UI.Text(l, 11, true); l.b:SetPoint("RIGHT", -55, 0); l.b:SetJustifyH("RIGHT")
-        l.d = UI.Text(l, 11, true); l.d:SetPoint("RIGHT", 0, 0); l.d:SetJustifyH("RIGHT")
+        l = CreateFrame("Frame", nil, win.stats); l:SetHeight(21); l:SetPoint("LEFT", 8, 0); l:SetPoint("RIGHT", -8, 0)
+        l.bg = l:CreateTexture(nil, "BACKGROUND"); l.bg:SetAllPoints()
+        l.n = UI.Text(l, 14, false); l.n:SetPoint("LEFT", 4, 0)
+        l.a = UI.Text(l, 14, true); l.a:SetPoint("RIGHT", -120, 0); l.a:SetJustifyH("RIGHT")
+        l.b = UI.Text(l, 14, true); l.b:SetPoint("RIGHT", -60, 0); l.b:SetJustifyH("RIGHT")
+        l.d = UI.Text(l, 14, true); l.d:SetPoint("RIGHT", -2, 0); l.d:SetJustifyH("RIGHT")
         win.statRows[n] = l
       end
-      l:ClearAllPoints(); l:SetPoint("TOPLEFT", 8, -26 - (n - 1) * 17); l:SetPoint("RIGHT", win.stats, "RIGHT", -8, 0)
+      l:ClearAllPoints(); l:SetPoint("TOPLEFT", 8, -30 - (n - 1) * 21); l:SetPoint("RIGHT", win.stats, "RIGHT", -8, 0)
+      local key = st[1] == "shit" or st[1] == "hit"
+      l.bg:SetColorTexture(1, 0.82, 0.3, key and 0.12 or ((n % 2 == 0) and 0.03 or 0))
       local pct = st[3] or ""
       l.n:SetText(st[2]); l.a:SetText(va .. pct); l.b:SetText(any and (vb .. pct) or "")
       l.d:SetText(any and fmtDelta(vb - va, st[3]) or "")
@@ -293,7 +314,9 @@ local function render()
     end
   end
   for j = n + 1, #win.statRows do win.statRows[j]:Hide() end
-  win.statHead:SetText(any and "Llevas          Prueba        Dif." or "Llevas")
+  win.statHead:SetText(any and "Llevas      Prueba     Dif." or "Llevas")
+  local gm = GetSpellHitModifier and GetSpellHitModifier()
+  win.gameHit:SetText(gm and ("El juego te da |cffffffff%s%%|r de golpe con hechizos por equipo y talentos"):format(gm) or "")
   win.foot.text:SetText(("Banco: %s  ·  solo estadísticas de las piezas (sin bonus de conjunto ni las del personaje)"):format(CDB.bankSeen and ("visto el " .. CDB.bankSeen) or "|cffe0a070abre el banco una vez|r"))
   -- conjuntos guardados
   local names = {}
@@ -362,10 +385,11 @@ local function build()
   end
   -- estadísticas
   win.stats = CreateFrame("Frame", nil, win.body)
-  win.stats:SetPoint("TOPLEFT", LEFT_W + 2, -4); win.stats:SetPoint("BOTTOMRIGHT", -4, 200)
+  win.stats:SetPoint("TOPLEFT", LEFT_W + 2, -4); win.stats:SetPoint("BOTTOMRIGHT", -4, 214)
   UI.Solid(win.stats, "BACKGROUND", C.panel, 0.7):SetAllPoints()
-  local st = UI.Text(win.stats, 12, true); st:SetPoint("TOPLEFT", 8, -6); st:SetText("Estadísticas")
-  win.statHead = UI.Text(win.stats, 10, true, C.dim); win.statHead:SetPoint("TOPRIGHT", -8, -8)
+  local st = UI.Text(win.stats, 14, true); st:SetPoint("TOPLEFT", 10, -6); st:SetText("Estadísticas")
+  win.statHead = UI.Text(win.stats, 11, true, C.dim); win.statHead:SetPoint("TOPRIGHT", -10, -9)
+  win.gameHit = UI.Text(win.stats, 11, false, C.dim); win.gameHit:SetPoint("BOTTOMLEFT", 10, 8); win.gameHit:SetPoint("RIGHT", -10, 0); win.gameHit:SetJustifyH("LEFT")
   win.statRows = {}
   -- conjuntos
   local gs = CreateFrame("Frame", nil, win.body)

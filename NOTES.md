@@ -1,1 +1,1 @@
-- Nuevo módulo Armory (/armory): un renglón por hueco con lo que llevas (fondo propio) y todas las piezas de mochila y banco; clic para probar una pieza y comparar todas las estadísticas con lo que llevas; conjuntos guardados que puedes probar o ponerte.
+- Armory: reconoce el golpe y el crítico en todas sus formas («with spells», «with all spells and attacks», «+X% Spell Hit»…); golpe arriba del todo y resaltado; estadísticas con letra más grande; línea con el golpe con hechizos que te da el juego; Alt+clic en una pieza muestra en el chat lo que lee.
