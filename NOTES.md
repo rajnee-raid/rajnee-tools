@@ -1,4 +1,3 @@
-- Armory: clic derecho marca una pieza como basura (X roja); botón «Basura» con la lista, dónde está cada una y si conviene vender, subastar o desencantar; en la tienda, botón para vender las que convienen.
-- Armory: columna de piezas deseadas (marco azul, «D») que puedes probar igual que las tuyas; se añaden con Shift+clic en cualquier enlace, arrastrando, con su número o buscando por nombre (usa los datos de tus otros addons de BiS/loot). /armory db dice de dónde saca los nombres.
-- Armory: estadísticas en inglés (Spell Hit, Stamina…).
-- Vender o desencantar: avisa en el tooltip si una pieza está marcada como basura.
+- Armory: el golpe de talentos y el de a mano se suman a la fila Spell Hit; lectura de talentos más flexible y, si no la entiende, los conoce por nombre (Elemental Precision, Arcane Focus…); /armory talentos muestra lo que lee.
+- Armory: Shift+clic para añadir deseados funciona también con el cliente moderno (y hasta 30 s después de pulsar en la caja).
+- Armory: los deseados en su propia columna, justo debajo de «DESEADOS»; Hit y Crit de cuerpo a cuerpo ocultos para magos, brujos y sacerdotes.

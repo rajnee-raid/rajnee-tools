@@ -108,6 +108,11 @@ end
 -- Golpe que dan los talentos (se lee del tooltip de cada talento que tengas)
 -------------------------------------------------------------------------------
 local SCHOOL_ES = {arcane = "Arcane", fire = "Fire", frost = "Frost", shadow = "Shadow", nature = "Nature", holy = "Holy", all = "all"}
+-- respaldo si no consigo leer el texto del talento: golpe por rango
+local TALENT_HIT = {
+  ["Elemental Precision"] = {2, {"fire", "frost"}}, ["Arcane Focus"] = {2, {"arcane"}},
+  ["Suppression"] = {2, {"shadow"}}, ["Shadow Focus"] = {2, {"shadow"}}, ["Natural Weapons"] = {0, {}},
+}
 local function talentHit()
   local out, found = {}, {}
   if not (GetNumTalentTabs and GetNumTalents and GetTalentInfo) then return out, found end
@@ -124,7 +129,13 @@ local function talentHit()
               local lt = t:lower()
               local schools, v = lt:match("resist your (.-) spells by ([%d%.]+)%%")
               if not schools then schools, v = lt:match("chance to hit with (.-) spells by ([%d%.]+)%%") end
+              if not schools then schools, v = lt:match("hit chance .-of your (.-) spells by ([%d%.]+)%%") end
+              if not schools then schools, v = lt:match("hit with your (.-) spells by ([%d%.]+)%%") end
               if not schools then v = lt:match("chance to hit with spells by ([%d%.]+)%%"); if v then schools = "all" end end
+              if not schools and (lt:find("resist") or lt:find(" hit")) and lt:find("spell") then
+                v = lt:match("by ([%d%.]+)%%")
+                if v then schools = lt end
+              end
               if schools and v then
                 v = tonumber(v)
                 local any
@@ -137,10 +148,39 @@ local function talentHit()
           end
         end
         scanTip:Hide()
+        -- no he leído nada de este talento: ¿lo conozco por nombre?
+        local known = TALENT_HIT[name]
+        if known and known[1] > 0 then
+          local already
+          for _, f in ipairs(found) do if f:find(name, 1, true) then already = true end end
+          if not already then
+            for _, sch in ipairs(known[2]) do out[sch] = (out[sch] or 0) + known[1] * rank end
+            found[#found + 1] = ("%s %d: %s%%"):format(name, rank, known[1] * rank)
+          end
+        end
       end
     end
   end
   return out, found
+end
+
+-- /armory talentos: qué dice cada talento que tienes (para afinar)
+local function debugTalents()
+  if not (GetNumTalentTabs and GetNumTalents and GetTalentInfo) then RT:Print("no puedo leer los talentos en este cliente."); return end
+  if not scanTip then scanTip = CreateFrame("GameTooltip", "RajneeArmoryScan", nil, "GameTooltipTemplate") end
+  for tab = 1, GetNumTalentTabs() do
+    for i = 1, GetNumTalents(tab) do
+      local name, _, _, _, rank = GetTalentInfo(tab, i)
+      if name and rank and rank > 0 then
+        scanTip:SetOwner(WorldFrame, "ANCHOR_NONE"); scanTip:ClearLines()
+        local ok = pcall(scanTip.SetTalent, scanTip, tab, i)
+        local txt = {}
+        for l = 2, scanTip:NumLines() do local fs = _G["RajneeArmoryScanTextLeft" .. l]; local t = fs and fs:GetText(); if t and t:find("%%") then txt[#txt + 1] = t end end
+        print(("   %s %d: %s"):format(name, rank, ok and (#txt > 0 and table.concat(txt, " | ") or "(sin %)") or "(no se puede leer)"))
+        scanTip:Hide()
+      end
+    end
+  end
 end
 
 -------------------------------------------------------------------------------
@@ -251,6 +291,7 @@ end
 -------------------------------------------------------------------------------
 local win, rows = nil, {}
 local ROW_H, ICON, LEFT_W, STAT_W = 36, 30, 690, 320
+local WISH_X = LEFT_W - 8 - 3 * (ICON + 4) - 8 -- donde empieza la columna de deseados dentro del renglón
 local refresh
 
 local function itemButton(parent)
@@ -355,7 +396,7 @@ local function render()
       if j > WISH_MAX then break end
       local b = r.wishBtns[j]
       if not b then
-        b = itemButton(r); b:SetPoint("RIGHT", r, "RIGHT", -6 - (j - 1) * (ICON + 4), 0); b:SetScript("OnEnter", showTip)
+        b = itemButton(r); b:SetPoint("LEFT", r, "LEFT", WISH_X + (j - 1) * (ICON + 4), 0); b:SetScript("OnEnter", showTip)
         b.wb = b:CreateTexture(nil, "BACKGROUND", nil, -1); b.wb:SetPoint("TOPLEFT", -2, 2); b.wb:SetPoint("BOTTOMRIGHT", 2, -2); b.wb:SetColorTexture(0.4, 0.7, 1, 0.5)
         r.wishBtns[j] = b
       end
@@ -385,9 +426,16 @@ local function render()
   local a, b = totals(inv, false), totals(inv, true)
   local any = next(sim) ~= nil
   local n = 0
+  local th0 = talentHit()
+  local tmax = 0
+  for k, v in pairs(th0) do if k ~= "all" and v > tmax then tmax = v end end
+  local extraHit = tmax + (th0.all or 0) + (CDB.manualHit or 0)
+  local caster = ({MAGE = 1, WARLOCK = 1, PRIEST = 1})[select(2, UnitClass("player"))]
   for _, st in ipairs(STATS) do
     local va, vb = a[st[1]] or 0, b[st[1]] or 0
-    if va ~= 0 or vb ~= 0 or st[1] == "shit" then
+    if st[1] == "shit" then va, vb = va + extraHit, vb + extraHit end
+    local skip = caster and (st[1] == "hit" or st[1] == "crit")
+    if not skip and (va ~= 0 or vb ~= 0 or st[1] == "shit") then
       n = n + 1
       local l = win.statRows[n]
       if not l then
@@ -569,7 +617,8 @@ local function build()
   win = UI.Window("RajneeArmoryFrame", W, H, {title = "Armory", sub = "Todo tu equipo por hueco · clic en una pieza para probarla", icon = "Interface\\Icons\\INV_Chest_Cloth_17", db = DB})
   -- cabecera de la lista
   local OX = STAT_W + 8 -- la lista va a la derecha; las estadísticas, a la izquierda
-  local hd = UI.Text(win.body, 10, true, C.dim); hd:SetPoint("TOPLEFT", OX + 8, -10); hd:SetText("HUECO                    PUESTO      MOCHILA Y BANCO  (B banco, 2 otro hueco)                       DESEADOS")
+  local hd = UI.Text(win.body, 10, true, C.dim); hd:SetPoint("TOPLEFT", OX + 8, -10); hd:SetText("HUECO                    PUESTO      MOCHILA Y BANCO  (B banco, 2 otro hueco)")
+  local dh = UI.Text(win.body, 10, true, {0.4, 0.7, 1}); dh:SetPoint("TOPLEFT", OX + 4 + WISH_X, -10); dh:SetText("DESEADOS")
   local reset = UI.Button(win.body, "Quitar pruebas", 110, 20, 10); reset:SetPoint("TOPLEFT", OX + LEFT_W - 116, -6)
   reset:SetScript("OnClick", function() wipe(sim); refresh() end)
   -- añadir piezas deseadas: enlace (Shift+clic en cualquier objeto con la caja activa), arrastrar, número o nombre
@@ -600,7 +649,18 @@ local function build()
   ab:SetScript("OnEnterPressed", submit)
   ab:SetScript("OnReceiveDrag", function() local kind, id = GetCursorInfo(); if kind == "item" then ClearCursor(); addWish(id) end end)
   ab:SetScript("OnMouseUp", function(self) local kind, id = GetCursorInfo(); if kind == "item" then ClearCursor(); addWish(id) end end)
-  hooksecurefunc("ChatEdit_InsertLink", function(link) if ab:HasFocus() and link then ab:SetText(link); submit() end end)
+  -- Shift+clic en un objeto mientras la caja está activa (o justo después de usarla)
+  local armedUntil = 0
+  ab:HookScript("OnEditFocusGained", function() armedUntil = GetTime() + 30 end)
+  local function grab(link)
+    if type(link) ~= "string" or not link:find("item:") then return end
+    if not (ab:HasFocus() or GetTime() < armedUntil) then return end
+    if not (IsModifiedClick and IsModifiedClick("CHATLINK")) and not IsShiftKeyDown() then return end
+    ab:SetText(link); submit(); armedUntil = 0
+  end
+  if ChatEdit_InsertLink then hooksecurefunc("ChatEdit_InsertLink", grab) end
+  if ChatFrameUtil and ChatFrameUtil.InsertLink then hooksecurefunc(ChatFrameUtil, "InsertLink", grab) end
+  if HandleModifiedItemClick then hooksecurefunc("HandleModifiedItemClick", grab) end
   local ad = UI.Button(win.body, "Añadir", 60, 20, 10); ad:SetPoint("LEFT", ab, "RIGHT", 6, 0); ad:SetScript("OnClick", submit)
   -- resultados de búsqueda por nombre
   win.results = CreateFrame("Frame", nil, win, "BackdropTemplate"); win.results:SetPoint("TOPLEFT", ab, "BOTTOMLEFT", -6, -2); win.results:SetSize(330, 10)
@@ -656,6 +716,7 @@ local function build()
     r.eq = itemButton(r); r.eq:SetPoint("LEFT", 116, 0); r.eq:SetScript("OnEnter", showTip)
     r.cand = {}
     r.wishBtns = {}
+    local wbg = UI.Solid(r, "BORDER", {0.4, 0.7, 1}, 0.06); wbg:SetPoint("TOPLEFT", WISH_X - 6, 0); wbg:SetPoint("BOTTOMRIGHT", 0, 0)
     r.more = UI.Text(r, 11, true, C.dim)
     rows[i] = r
   end
@@ -714,6 +775,7 @@ RT.Armory = {toggle = toggle, stats = stats, isJunk = function(id) return isJunk
 
 SLASH_RAJNEEARMORY1 = "/armory"
 SlashCmdList.RAJNEEARMORY = function(msg)
+  if (msg or ""):lower():find("talent") then debugTalents(); return end
   if (msg or ""):lower():find("db") then
     RT.ItemDB.rebuild()
     local n, parts = RT.ItemDB.info()
