@@ -294,6 +294,7 @@ local ROW_H, ICON, LEFT_W, STAT_W = 36, 30, 690, 320
 local WISH_X = LEFT_W - 8 - 3 * (ICON + 4) - 8 -- donde empieza la columna de deseados dentro del renglón
 local refresh
 
+local hovered -- la pieza bajo el ratón
 local function itemButton(parent)
   local b = CreateFrame("Button", nil, parent)
   b:SetSize(ICON, ICON)
@@ -306,7 +307,7 @@ local function itemButton(parent)
   local hl = b:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 1, 1, 0.15)
   b.x = b:CreateTexture(nil, "OVERLAY", nil, 2); b.x:SetSize(16, 16); b.x:SetPoint("TOPRIGHT", 2, 2); b.x:SetTexture("Interface\\RaidFrame\\ReadyCheck-NotReady"); b.x:Hide()
   b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-  b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  b:SetScript("OnLeave", function() hovered = nil; GameTooltip:Hide() end)
   return b
 end
 local function idOf(link) return link and tonumber(tostring(link):match("item:(%d+)")) end
@@ -334,8 +335,18 @@ local function debugItem(link)
 end
 
 local function showTip(self)
+  hovered = self
   if not self.link then return end
   GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+  -- sin Shift: solo el nombre; con Shift: el tooltip completo y la comparación
+  if not IsShiftKeyDown() then
+    local name, _, q = GII(self.link)
+    local qc = UI.Q[q or 1] or UI.Q[1]
+    GameTooltip:SetText(name or (tostring(self.link):match("%[(.-)%]") or "…"), qc[1], qc[2], qc[3])
+    if isJunk(idOf(self.link)) then GameTooltip:AddLine("Basura", 1, 0.42, 0.37) end
+    GameTooltip:Show()
+    return
+  end
   pcall(GameTooltip.SetHyperlink, GameTooltip, self.link)
   if self.vs ~= nil then
     local d = deltaLines(stats(self.vs or nil), stats(self.link))
@@ -353,6 +364,13 @@ local function showTip(self)
   end
   GameTooltip:Show()
 end
+
+-- al pulsar o soltar Shift encima de una pieza, cambiar de tooltip
+local modWatch = CreateFrame("Frame")
+modWatch:RegisterEvent("MODIFIER_STATE_CHANGED")
+modWatch:SetScript("OnEvent", function()
+  if hovered and hovered:IsVisible() and hovered:IsMouseOver() then showTip(hovered) end
+end)
 
 local function render()
   local inv = inventory()

@@ -1,3 +1,1 @@
-- Armory: el golpe de talentos y el de a mano se suman a la fila Spell Hit; lectura de talentos más flexible y, si no la entiende, los conoce por nombre (Elemental Precision, Arcane Focus…); /armory talentos muestra lo que lee.
-- Armory: Shift+clic para añadir deseados funciona también con el cliente moderno (y hasta 30 s después de pulsar en la caja).
-- Armory: los deseados en su propia columna, justo debajo de «DESEADOS»; Hit y Crit de cuerpo a cuerpo ocultos para magos, brujos y sacerdotes.
+- Armory: al pasar el ratón solo sale el nombre de la pieza; con Shift, el tooltip completo y la comparación (cambia al momento al pulsar o soltar Shift).
