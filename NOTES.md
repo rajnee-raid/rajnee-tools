@@ -1,1 +1,4 @@
-- Armory: estadísticas y conjuntos a la izquierda, piezas a la derecha (los tooltips ya no tapan las estadísticas).
+- Armory: clic derecho marca una pieza como basura (X roja); botón «Basura» con la lista, dónde está cada una y si conviene vender, subastar o desencantar; en la tienda, botón para vender las que convienen.
+- Armory: columna de piezas deseadas (marco azul, «D») que puedes probar igual que las tuyas; se añaden con Shift+clic en cualquier enlace, arrastrando, con su número o buscando por nombre (usa los datos de tus otros addons de BiS/loot). /armory db dice de dónde saca los nombres.
+- Armory: estadísticas en inglés (Spell Hit, Stamina…).
+- Vender o desencantar: avisa en el tooltip si una pieza está marcada como basura.

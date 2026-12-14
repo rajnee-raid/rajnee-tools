@@ -73,18 +73,11 @@ end
 local GII = (C_Item and C_Item.GetItemInfo) or GetItemInfo
 local GIII = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
 
-local function judge(tt, id, link, lines)
-  if not id or not RT:Enabled("botin") then return end
+-- qué conviene hacer con una pieza: {k = "vend"|"de"|"ah", v = cobre}, ordenado de mejor a peor
+local function verdict(id, link, lines)
   local name, _, q, ilvl, _, _, _, _, equipLoc, _, sell, classID = GII(link or id)
   if not name then return end
   if not classID and GIII then classID = select(6, GIII(id)) end
-  if (classID ~= 2 and classID ~= 4) or SKIP_LOC[equipLoc or ""] then return end
-  if not q or q < 2 or q > 4 then return end
-  if IsEquippedItem and IsEquippedItem(id) then return end
-  if RT.Tier and RT.Tier.isTier and RT.Tier.isTier(id) then
-    tt:AddLine("» Guárdala: pieza de tier", 0.7, 0.45, 1); tt:Show(); return
-  end
-
   local opts = {}
   opts[#opts + 1] = {k = "vend", v = sell or 0}
   if RT:Skill("Enchanting", "Encantamiento") then
@@ -96,7 +89,22 @@ local function judge(tt, id, link, lines)
     if ah then opts[#opts + 1] = {k = "ah", v = ah * 0.95} end -- la subasta se queda un 5 %
   end
   table.sort(opts, function(a, b) return a.v > b.v end)
-  local best = opts[1]
+  return opts[1], opts
+end
+
+local function judge(tt, id, link, lines)
+  if not id or not RT:Enabled("botin") then return end
+  local name, _, q, ilvl, _, _, _, _, equipLoc, _, sell, classID = GII(link or id)
+  if not name then return end
+  if not classID and GIII then classID = select(6, GIII(id)) end
+  if RT.Armory and RT.Armory.isJunk and RT.Armory.isJunk(id) then tt:AddLine("» Marcada como basura en Armory", 1, 0.42, 0.37); tt:Show() end
+  if (classID ~= 2 and classID ~= 4) or SKIP_LOC[equipLoc or ""] then return end
+  if not q or q < 2 or q > 4 then return end
+  if IsEquippedItem and IsEquippedItem(id) then return end
+  if RT.Tier and RT.Tier.isTier and RT.Tier.isTier(id) then
+    tt:AddLine("» Guárdala: pieza de tier", 0.7, 0.45, 1); tt:Show(); return
+  end
+  local best = verdict(id, link, lines)
   if not best or best.v <= 0 then return end
   local label, r, g, b
   if best.k == "de" then label, r, g, b = "» Desencantar", 1, 0.82, 0
@@ -124,6 +132,14 @@ local function hook()
     ItemRefTooltip:HookScript("OnTooltipSetItem", f)
   end
 end
+
+RT.Botin = {verdict = function(link)
+  local id = link and tonumber(link:match("item:(%d+)"))
+  if not id then return end
+  local lines
+  if C_TooltipInfo and C_TooltipInfo.GetHyperlink then local ok, d = pcall(C_TooltipInfo.GetHyperlink, link); lines = ok and d and d.lines end
+  return verdict(id, link, lines)
+end}
 
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_LOGIN")

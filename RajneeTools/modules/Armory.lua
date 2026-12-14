@@ -26,12 +26,12 @@ local PROF = {
 
 -- estadísticas: clave, nombre, formato
 local STATS = {
-  {"shit", "Golpe con hechizos", "%"}, {"hit", "Golpe", "%"}, {"scrit", "Crítico con hechizos", "%"}, {"crit", "Crítico", "%"},
-  {"int", "Intelecto"}, {"sta", "Aguante"}, {"spi", "Espíritu"}, {"str", "Fuerza"}, {"agi", "Agilidad"}, {"armor", "Armadura"},
-  {"sp", "Poder con hechizos"}, {"sp_fire", "Daño de Fuego"}, {"sp_frost", "Daño de Escarcha"}, {"sp_arcane", "Daño Arcano"},
-  {"sp_shadow", "Daño de Sombras"}, {"sp_nature", "Daño de Naturaleza"}, {"sp_holy", "Daño Sagrado"}, {"heal", "Sanación"},
-  {"mp5", "Maná cada 5 s"}, {"pen", "Penetración de hechizos"}, {"ap", "Poder de ataque"}, {"def", "Defensa"},
-  {"r_fire", "Resist. Fuego"}, {"r_frost", "Resist. Escarcha"}, {"r_arcane", "Resist. Arcana"}, {"r_shadow", "Resist. Sombras"}, {"r_nature", "Resist. Naturaleza"},
+  {"shit", "Spell Hit", "%"}, {"hit", "Hit", "%"}, {"scrit", "Spell Crit", "%"}, {"crit", "Crit", "%"},
+  {"int", "Intellect"}, {"sta", "Stamina"}, {"spi", "Spirit"}, {"str", "Strength"}, {"agi", "Agility"}, {"armor", "Armor"},
+  {"sp", "Spell Power"}, {"sp_fire", "Fire Damage"}, {"sp_frost", "Frost Damage"}, {"sp_arcane", "Arcane Damage"},
+  {"sp_shadow", "Shadow Damage"}, {"sp_nature", "Nature Damage"}, {"sp_holy", "Holy Damage"}, {"heal", "Healing"},
+  {"mp5", "MP5"}, {"pen", "Spell Penetration"}, {"ap", "Attack Power"}, {"def", "Defense"},
+  {"r_fire", "Fire Resistance"}, {"r_frost", "Frost Resistance"}, {"r_arcane", "Arcane Resistance"}, {"r_shadow", "Shadow Resistance"}, {"r_nature", "Nature Resistance"},
 }
 local BASE = {Intellect = "int", Stamina = "sta", Spirit = "spi", Strength = "str", Agility = "agi"}
 local SCHOOL = {Fire = "fire", Frost = "frost", Arcane = "arcane", Shadow = "shadow", Nature = "nature", Holy = "holy"}
@@ -107,7 +107,7 @@ end
 -------------------------------------------------------------------------------
 -- Golpe que dan los talentos (se lee del tooltip de cada talento que tengas)
 -------------------------------------------------------------------------------
-local SCHOOL_ES = {arcane = "Arcano", fire = "Fuego", frost = "Escarcha", shadow = "Sombras", nature = "Naturaleza", holy = "Sagrado", all = "todo"}
+local SCHOOL_ES = {arcane = "Arcane", fire = "Fire", frost = "Frost", shadow = "Shadow", nature = "Nature", holy = "Holy", all = "all"}
 local function talentHit()
   local out, found = {}, {}
   if not (GetNumTalentTabs and GetNumTalents and GetTalentInfo) then return out, found end
@@ -199,6 +199,13 @@ local function inventory()
   end
   for _, l in ipairs(bagLinks({0, 1, 2, 3, 4})) do put(l, "mochila") end
   for _, l in ipairs(CDB.bank or {}) do put(l, "banco") end
+  -- lo que quieres conseguir
+  for _, sl in ipairs(SLOTS) do inv[sl[1]].wish = {} end
+  for _, id in ipairs(CDB.wish) do
+    local link = select(2, GII(id)) or ("item:" .. id)
+    local ok, _, _, _, loc = pcall(GIII, id)
+    for _, slot in ipairs(ok and FITS[loc or ""] or {}) do table.insert(inv[slot].wish, {link = link, id = id, where = "deseado"}) end
+  end
   -- otros anillos y abalorios puestos también valen para el otro hueco
   for _, pair in ipairs({{11, 12}, {13, 14}}) do
     local a, b = inv[pair[1]].eq, inv[pair[2]].eq
@@ -256,9 +263,13 @@ local function itemButton(parent)
   b.q = b:CreateTexture(nil, "BORDER"); b.q:SetAllPoints()
   b.tag = UI.Text(b, 9, true, {1, 0.82, 0.3}, "OVERLAY"); b.tag:SetPoint("BOTTOMRIGHT", -1, 1)
   local hl = b:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 1, 1, 0.15)
+  b.x = b:CreateTexture(nil, "OVERLAY", nil, 2); b.x:SetSize(16, 16); b.x:SetPoint("TOPRIGHT", 2, 2); b.x:SetTexture("Interface\\RaidFrame\\ReadyCheck-NotReady"); b.x:Hide()
+  b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   b:SetScript("OnLeave", function() GameTooltip:Hide() end)
   return b
 end
+local function idOf(link) return link and tonumber(tostring(link):match("item:(%d+)")) end
+local function isJunk(id) return id and CDB and CDB.junk[id] and true or false end
 local function paintButton(b, link, where)
   b.link = link
   if not link then b.ic:SetTexture(nil); b.q:SetColorTexture(0, 0, 0, 0); b.tag:SetText(""); return end
@@ -267,7 +278,9 @@ local function paintButton(b, link, where)
   local _, _, quality = GII(link)
   local qc = UI.Q[quality or 1] or UI.Q[1]
   b.q:SetColorTexture(qc[1], qc[2], qc[3], 0.9)
-  b.tag:SetText(where == "banco" and "B" or where == "otro hueco" and "2" or "")
+  b.tag:SetText(where == "banco" and "B" or where == "otro hueco" and "2" or where == "deseado" and "|cff66b3ffD|r" or "")
+  local junk = isJunk(idOf(link))
+  b.x:SetShown(junk); b.ic:SetDesaturated(junk or where == "deseado"); b.ic:SetAlpha(junk and 0.6 or 1)
 end
 
 -- Alt+clic: qué texto lee el addon de esa pieza y qué entiende (para afinar)
@@ -290,7 +303,11 @@ local function showTip(self)
     if #d == 0 then GameTooltip:AddLine("sin cambios en estadísticas", 0.6, 0.6, 0.6) end
     for _, l in ipairs(d) do GameTooltip:AddDoubleLine(l[1], fmtDelta(l[2], l[3])) end
     if self.where then GameTooltip:AddLine("En: " .. self.where, 0.6, 0.6, 0.6) end
+    if self.where == "deseado" then GameTooltip:AddLine("Pieza que quieres conseguir (aún no la tienes)", 0.4, 0.7, 1) end
+    if isJunk(idOf(self.link)) then GameTooltip:AddLine("Marcada como basura", 1, 0.42, 0.37) end
     GameTooltip:AddLine(self.isSim and "Clic: volver a lo que llevas" or "Clic: probar esta pieza", 0.5, 0.8, 1)
+    if self.where == "deseado" then GameTooltip:AddLine("Clic derecho: quitar de deseados", 0.5, 0.5, 0.5)
+    elseif self.where ~= "otro hueco" then GameTooltip:AddLine(isJunk(idOf(self.link)) and "Clic derecho: ya no es basura" or "Clic derecho: marcar como basura", 0.5, 0.5, 0.5) end
     GameTooltip:AddLine("Alt+clic: ver en el chat qué estadísticas leo", 0.5, 0.5, 0.5)
   end
   GameTooltip:Show()
@@ -298,7 +315,8 @@ end
 
 local function render()
   local inv = inventory()
-  local maxCand = math.floor((LEFT_W - 150 - 14) / (ICON + 4))
+  local WISH_MAX = 3
+  local maxCand = math.floor((LEFT_W - 150 - 14 - WISH_MAX * (ICON + 4) - 20) / (ICON + 4))
   for i, sl in ipairs(SLOTS) do
     local slot = sl[1]
     local r = rows[i]
@@ -321,13 +339,48 @@ local function render()
       b.vs = d.eq or false; b.where = c.where
       local on = sim[slot] == c.link
       b.isSim = on; b.sel:SetShown(on)
-      b:SetScript("OnClick", function() if IsAltKeyDown() then debugItem(c.link) return end if sim[slot] == c.link then sim[slot] = nil else sim[slot] = c.link end; refresh() end)
+      b:SetScript("OnClick", function(_, btn)
+        if IsAltKeyDown() then debugItem(c.link) return end
+        if btn == "RightButton" then
+          if c.where ~= "otro hueco" then local id = idOf(c.link); CDB.junk[id] = not CDB.junk[id] or nil; refresh() end
+          return
+        end
+        if sim[slot] == c.link then sim[slot] = nil else sim[slot] = c.link end; refresh()
+      end)
       b:Show(); shown = j
+    end
+    -- deseados, a la derecha del renglón
+    for j = 1, #r.wishBtns do r.wishBtns[j]:Hide() end
+    for j, w in ipairs(d.wish) do
+      if j > WISH_MAX then break end
+      local b = r.wishBtns[j]
+      if not b then
+        b = itemButton(r); b:SetPoint("RIGHT", r, "RIGHT", -6 - (j - 1) * (ICON + 4), 0); b:SetScript("OnEnter", showTip)
+        b.wb = b:CreateTexture(nil, "BACKGROUND", nil, -1); b.wb:SetPoint("TOPLEFT", -2, 2); b.wb:SetPoint("BOTTOMRIGHT", 2, -2); b.wb:SetColorTexture(0.4, 0.7, 1, 0.5)
+        r.wishBtns[j] = b
+      end
+      paintButton(b, w.link, "deseado")
+      b.vs = d.eq or false; b.where = "deseado"
+      local on = sim[slot] == w.link
+      b.isSim = on; b.sel:SetShown(on)
+      b:SetScript("OnClick", function(_, btn)
+        if IsAltKeyDown() then debugItem(w.link) return end
+        if btn == "RightButton" then
+          for k, v in ipairs(CDB.wish) do if v == w.id then table.remove(CDB.wish, k) break end end
+          if sim[slot] == w.link then sim[slot] = nil end
+          refresh(); return
+        end
+        if sim[slot] == w.link then sim[slot] = nil else sim[slot] = w.link end; refresh()
+      end)
+      b:Show()
     end
     r.more:SetText(#d.list > maxCand and ("+" .. (#d.list - maxCand)) or (#d.list == 0 and "|cff5a5550nada más|r" or ""))
     r.more:ClearAllPoints(); r.more:SetPoint("LEFT", r.eq, "RIGHT", 18 + shown * (ICON + 4), 0)
     r.bg:SetColorTexture(1, 1, 1, changed and 0.06 or ((i % 2 == 0) and 0.02 or 0))
   end
+  local nj = 0; for _ in pairs(CDB.junk) do nj = nj + 1 end
+  win.junkBtn:SetText("Basura (" .. nj .. ")")
+  if win.junk and win.junk:IsShown() then win.renderJunk() end
   -- estadísticas
   local a, b = totals(inv, false), totals(inv, true)
   local any = next(sim) ~= nil
@@ -378,7 +431,7 @@ local function render()
     l.bg:SetColorTexture(0.4, 0.9, 0.45, 0.12)
     local extra = (th[sch] or 0) + (th.all or 0) * (sch ~= "all" and 1 or 0) + manual
     local va, vb = (a.shit or 0) + extra, (b.shit or 0) + extra
-    l.n:SetText("|cff66e673Golpe total|r" .. (sch ~= "all" and (" · " .. SCHOOL_ES[sch]) or ""))
+    l.n:SetText("|cff66e673Total Spell Hit|r" .. (sch ~= "all" and (" · " .. SCHOOL_ES[sch]) or ""))
     l.a:SetText(num(va) .. "%"); l.b:SetText(any and (num(vb) .. "%") or ""); l.d:SetText(any and fmtDelta(vb - va, "%") or "")
     l:Show()
   end
@@ -399,6 +452,82 @@ local function render()
     if name then sr.t:SetText(name); sr:Show() else sr:Hide() end
   end
 end
+-- lista de basura: dónde está cada pieza y qué conviene hacer
+local ACT = {vend = {"Vender", 1, 1, 1}, ah = {"Subastar", 0.35, 0.75, 1}, de = {"Desencantar", 1, 0.82, 0}}
+local function junkEntries()
+  local where = {}
+  local nb = C_Container and C_Container.GetContainerNumSlots or GetContainerNumSlots
+  local gl = C_Container and C_Container.GetContainerItemLink or GetContainerItemLink
+  for bag = 0, 4 do
+    local ok, n = pcall(nb, bag)
+    for sl = 1, (ok and n or 0) do
+      local l = gl(bag, sl); local id = idOf(l)
+      if id and CDB.junk[id] and not where[id] then where[id] = {link = l, where = "mochila", bag = bag, slot = sl} end
+    end
+  end
+  for _, l in ipairs(CDB.bank or {}) do local id = idOf(l); if id and CDB.junk[id] and not where[id] then where[id] = {link = l, where = "banco"} end end
+  local out = {}
+  for id in pairs(CDB.junk) do
+    local e = where[id] or {link = select(2, GII(id)) or ("item:" .. id), where = "no la encuentro"}
+    e.id = id
+    local best
+    if RT.Botin and RT.Botin.verdict then local ok, b = pcall(RT.Botin.verdict, e.link); best = ok and b or nil end
+    if not best then local sell = select(11, GII(id)); best = {k = "vend", v = sell or 0} end
+    e.best = best
+    out[#out + 1] = e
+  end
+  table.sort(out, function(a, b) return (a.best.v or 0) > (b.best.v or 0) end)
+  return out
+end
+local function renderJunk()
+  local jk = win.junk
+  local list = junkEntries()
+  local y, total = 0, 0
+  for _, r in ipairs(jk.rows) do r:Hide() end
+  for j, e in ipairs(list) do
+    local r = jk.rows[j]
+    if not r then
+      r = CreateFrame("Button", nil, jk.list.child); r:SetHeight(34); r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+      local hl = r:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 1, 1, 0.06)
+      r.ic = r:CreateTexture(nil, "ARTWORK"); r.ic:SetSize(26, 26); r.ic:SetPoint("LEFT", 8, 0); r.ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+      r.t = UI.Text(r, 12, true); r.t:SetPoint("TOPLEFT", 40, -3); r.t:SetPoint("RIGHT", -90, 0); r.t:SetJustifyH("LEFT"); r.t:SetWordWrap(false)
+      r.w = UI.Text(r, 10, false, C.dim); r.w:SetPoint("TOPLEFT", r.t, "BOTTOMLEFT", 0, -2)
+      r.a = UI.Text(r, 11, true); r.a:SetPoint("TOPRIGHT", -8, -3); r.a:SetJustifyH("RIGHT")
+      r.v = UI.Text(r, 11, false); r.v:SetPoint("TOPRIGHT", r.a, "BOTTOMRIGHT", 0, -2); r.v:SetJustifyH("RIGHT")
+      r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+      jk.rows[j] = r
+    end
+    r:ClearAllPoints(); r:SetPoint("TOPLEFT", 0, -y); r:SetPoint("RIGHT", jk.list.child, "RIGHT", 0, 0)
+    local ok, _, _, _, _, icon = pcall(GIII, e.id)
+    r.ic:SetTexture(ok and icon or nil)
+    local name, _, q = GII(e.id)
+    local qc = UI.Q[q or 1] or UI.Q[1]
+    r.t:SetText(name or ("objeto " .. e.id)); r.t:SetTextColor(qc[1], qc[2], qc[3])
+    r.w:SetText(e.where)
+    local act = ACT[e.best.k] or ACT.vend
+    r.a:SetText(act[1]); r.a:SetTextColor(act[2], act[3], act[4])
+    r.v:SetText(UI.Money(e.best.v or 0, 10))
+    total = total + (e.best.v or 0)
+    r:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); pcall(GameTooltip.SetHyperlink, GameTooltip, e.link); GameTooltip:AddLine("Clic derecho: ya no es basura", 0.5, 0.5, 0.5); GameTooltip:Show() end)
+    r:SetScript("OnClick", function(_, btn) if btn == "RightButton" then CDB.junk[e.id] = nil; refresh(); renderJunk() end end)
+    r:Show()
+    y = y + 35
+  end
+  jk.list.child:SetHeight(math.max(1, y)); jk.list.Update()
+  jk.sum:SetText(#list == 0 and "Clic derecho en una pieza de Armory para marcarla como basura." or ("%d piezas · valen unos %s"):format(#list, UI.Money(total, 11)))
+  local atMerchant = MerchantFrame and MerchantFrame:IsShown()
+  jk.sell:SetShown(atMerchant and true or false)
+  jk.sell:SetScript("OnClick", function()
+    local n = 0
+    local use = (C_Container and C_Container.UseContainerItem) or UseContainerItem
+    for _, e in ipairs(list) do
+      if e.bag and e.best.k == "vend" then use(e.bag, e.slot); CDB.junk[e.id] = nil; n = n + 1 end
+    end
+    RT:Print(n > 0 and ("vendidas " .. n .. " piezas.") or "ninguna de la mochila conviene venderla en la tienda.")
+    C_Timer.After(0.5, function() refresh(); renderJunk() end)
+  end)
+end
+
 refresh = function() if win and win:IsShown() then local ok, err = pcall(render); if not ok then RT:Print("armory: " .. tostring(err)) end end end
 
 -- conjuntos
@@ -436,22 +565,97 @@ local function equipSet(name)
 end
 
 local function build()
-  local W, H = LEFT_W + STAT_W + 10, 38 + 30 + #SLOTS * (ROW_H + 1) + 30
+  local W, H = LEFT_W + STAT_W + 10, 38 + 56 + #SLOTS * (ROW_H + 1) + 30
   win = UI.Window("RajneeArmoryFrame", W, H, {title = "Armory", sub = "Todo tu equipo por hueco · clic en una pieza para probarla", icon = "Interface\\Icons\\INV_Chest_Cloth_17", db = DB})
   -- cabecera de la lista
   local OX = STAT_W + 8 -- la lista va a la derecha; las estadísticas, a la izquierda
-  local hd = UI.Text(win.body, 10, true, C.dim); hd:SetPoint("TOPLEFT", OX + 8, -10); hd:SetText("HUECO                    PUESTO      EN LA MOCHILA Y EL BANCO  (B = banco, 2 = del otro hueco)")
+  local hd = UI.Text(win.body, 10, true, C.dim); hd:SetPoint("TOPLEFT", OX + 8, -10); hd:SetText("HUECO                    PUESTO      MOCHILA Y BANCO  (B banco, 2 otro hueco)                       DESEADOS")
   local reset = UI.Button(win.body, "Quitar pruebas", 110, 20, 10); reset:SetPoint("TOPLEFT", OX + LEFT_W - 116, -6)
   reset:SetScript("OnClick", function() wipe(sim); refresh() end)
+  -- añadir piezas deseadas: enlace (Shift+clic en cualquier objeto con la caja activa), arrastrar, número o nombre
+  local ab = CreateFrame("EditBox", nil, win.body, "InputBoxTemplate"); ab:SetSize(260, 20); ab:SetPoint("TOPLEFT", OX + 14, -30); ab:SetAutoFocus(false)
+  local ph = UI.Text(ab, 11, false, C.dim); ph:SetPoint("LEFT", 2, 0); ph:SetText("Añadir deseado: Shift+clic, arrastrar, nº o nombre")
+  ab:SetScript("OnTextChanged", function(self) ph:SetShown(self:GetText() == "" and not self:HasFocus()) end)
+  ab:SetScript("OnEditFocusGained", function() ph:Hide() end)
+  ab:SetScript("OnEditFocusLost", function(self) ph:SetShown(self:GetText() == "") end)
+  ab:SetScript("OnEscapePressed", function(self) self:SetText(""); self:ClearFocus(); win.results:Hide() end)
+  local function addWish(id)
+    if not id then return end
+    for _, v in ipairs(CDB.wish) do if v == id then RT:Print("ya está en deseados."); return end end
+    local ok, _, _, _, loc = pcall(GIII, id)
+    if not (ok and FITS[loc or ""]) then RT:Print("eso no es una pieza de equipo."); return end
+    table.insert(CDB.wish, id)
+    if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+    ab:SetText(""); ab:ClearFocus(); win.results:Hide(); refresh()
+  end
+  win.addWish = addWish
+  local function submit()
+    local t = (ab:GetText() or ""):gsub("^%s+", ""):gsub("%s+$", "")
+    if t == "" then return end
+    local id = idOf(t) or tonumber(t) or tonumber(t:match("item=(%d+)"))
+    if id then addWish(id); return end
+    local cached = GII(t); if cached then addWish(idOf(select(2, GII(t)))); return end
+    win.search(t)
+  end
+  ab:SetScript("OnEnterPressed", submit)
+  ab:SetScript("OnReceiveDrag", function() local kind, id = GetCursorInfo(); if kind == "item" then ClearCursor(); addWish(id) end end)
+  ab:SetScript("OnMouseUp", function(self) local kind, id = GetCursorInfo(); if kind == "item" then ClearCursor(); addWish(id) end end)
+  hooksecurefunc("ChatEdit_InsertLink", function(link) if ab:HasFocus() and link then ab:SetText(link); submit() end end)
+  local ad = UI.Button(win.body, "Añadir", 60, 20, 10); ad:SetPoint("LEFT", ab, "RIGHT", 6, 0); ad:SetScript("OnClick", submit)
+  -- resultados de búsqueda por nombre
+  win.results = CreateFrame("Frame", nil, win, "BackdropTemplate"); win.results:SetPoint("TOPLEFT", ab, "BOTTOMLEFT", -6, -2); win.results:SetSize(330, 10)
+  win.results:SetFrameStrata("DIALOG"); UI.Solid(win.results, "BACKGROUND", {0.06, 0.05, 0.05}, 0.97):SetAllPoints(); UI.Border(win.results, C.line)
+  win.results.rows = {}; win.results:Hide()
+  win.search = function(q)
+    local hits = RT.ItemDB and RT.ItemDB.search(q, 10) or {}
+    local res = win.results
+    for _, r in ipairs(res.rows) do r:Hide() end
+    if #hits == 0 then RT:Print("no encuentro «" .. q .. "». Prueba con Shift+clic en el objeto (desde el chat, la lista del addon de BiS o la subasta) o con su número."); res:Hide(); return end
+    for j, h in ipairs(hits) do
+      local r = res.rows[j]
+      if not r then
+        r = CreateFrame("Button", nil, res); r:SetHeight(22); r:SetPoint("LEFT", 4, 0); r:SetPoint("RIGHT", -4, 0)
+        local hl = r:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 1, 1, 0.1)
+        r.ic = r:CreateTexture(nil, "ARTWORK"); r.ic:SetSize(18, 18); r.ic:SetPoint("LEFT", 2, 0)
+        r.t = UI.Text(r, 11, false); r.t:SetPoint("LEFT", 24, 0); r.t:SetPoint("RIGHT", -4, 0); r.t:SetJustifyH("LEFT")
+        res.rows[j] = r
+      end
+      r:ClearAllPoints(); r:SetPoint("TOPLEFT", 4, -4 - (j - 1) * 22); r:SetPoint("RIGHT", res, "RIGHT", -4, 0)
+      local ok, _, _, _, _, icon = pcall(GIII, h.id)
+      r.ic:SetTexture(ok and icon or nil); r.t:SetText(h.name)
+      r:SetScript("OnClick", function() addWish(h.id) end)
+      r:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. h.id); GameTooltip:Show() end)
+      r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+      r:Show()
+    end
+    res:SetHeight(8 + #hits * 22); res:Show()
+  end
+  -- basura
+  win.junkBtn = UI.Button(win.body, "Basura (0)", 100, 20, 10); win.junkBtn:SetPoint("TOPLEFT", OX + LEFT_W - 106, -30)
+  win.junkBtn:SetScript("OnClick", function() if win.junk:IsShown() then win.junk:Hide() else win.junk:Show(); win.renderJunk() end end)
+  win.junkBtn:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText("Basura", 1, 1, 1); GameTooltip:AddLine("Clic derecho en cualquier pieza de la lista para marcarla. Aquí ves todas con lo que más te conviene hacer: vender, subastar o desencantar.", 0.8, 0.8, 0.8, true); GameTooltip:Show() end)
+  win.junkBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  local jk = CreateFrame("Frame", "RajneeArmoryJunk", win)
+  jk:SetSize(340, 460); jk:SetPoint("TOPRIGHT", win, "TOPRIGHT", -8, -94); jk:SetFrameStrata("DIALOG")
+  UI.Solid(jk, "BACKGROUND", C.bg or {0.08, 0.07, 0.06}, 0.97):SetAllPoints(); UI.Border(jk, C.line)
+  local jt = UI.Text(jk, 14, true); jt:SetPoint("TOPLEFT", 12, -10); jt:SetText("Basura")
+  local jc = CreateFrame("Button", nil, jk, "UIPanelCloseButton"); jc:SetPoint("TOPRIGHT", 2, 2); jc:SetScript("OnClick", function() jk:Hide() end)
+  jk.list = UI.Scroll(jk); jk.list:SetPoint("TOPLEFT", 0, -34); jk.list:SetPoint("BOTTOMRIGHT", 0, 64)
+  jk.sum = UI.Text(jk, 11, false, C.dim); jk.sum:SetPoint("BOTTOMLEFT", 12, 40); jk.sum:SetPoint("RIGHT", -12, 0); jk.sum:SetJustifyH("LEFT")
+  jk.sell = UI.Button(jk, "Vender aquí las de tienda", 200, 22, 10); jk.sell:SetPoint("BOTTOMLEFT", 10, 10)
+  jk.rows = {}
+  jk:Hide()
+  win.junk = jk
   for i = 1, #SLOTS do
     local r = CreateFrame("Frame", nil, win.body)
-    r:SetSize(LEFT_W - 8, ROW_H); r:SetPoint("TOPLEFT", OX + 4, -30 - (i - 1) * (ROW_H + 1))
+    r:SetSize(LEFT_W - 8, ROW_H); r:SetPoint("TOPLEFT", OX + 4, -56 - (i - 1) * (ROW_H + 1))
     r.bg = r:CreateTexture(nil, "BACKGROUND"); r.bg:SetAllPoints()
     r.label = UI.Text(r, 11, true, C.dim); r.label:SetPoint("LEFT", 8, 0)
     -- lo que llevas: con fondo propio
     r.eqbg = UI.Solid(r, "BORDER", C.accent, 0.18); r.eqbg:SetPoint("TOPLEFT", 110, 0); r.eqbg:SetPoint("BOTTOMLEFT", 110, 0); r.eqbg:SetWidth(ICON + 12)
     r.eq = itemButton(r); r.eq:SetPoint("LEFT", 116, 0); r.eq:SetScript("OnEnter", showTip)
     r.cand = {}
+    r.wishBtns = {}
     r.more = UI.Text(r, 11, true, C.dim)
     rows[i] = r
   end
@@ -498,19 +702,29 @@ local function build()
   end
   win.foot = UI.Footer(win, 24)
   win:SetScript("OnShow", refresh)
+  win:HookScript("OnHide", function() win.results:Hide() end)
+  win.renderJunk = function() local ok, err = pcall(renderJunk); if not ok then RT:Print("basura: " .. tostring(err)) end end
 end
 
 local function toggle()
   if not win then build() end
   if win:IsShown() then win:Hide() else win:Show() end
 end
-RT.Armory = {toggle = toggle, stats = stats}
+RT.Armory = {toggle = toggle, stats = stats, isJunk = function(id) return isJunk(id) end}
 
 SLASH_RAJNEEARMORY1 = "/armory"
-SlashCmdList.RAJNEEARMORY = toggle
+SlashCmdList.RAJNEEARMORY = function(msg)
+  if (msg or ""):lower():find("db") then
+    RT.ItemDB.rebuild()
+    local n, parts = RT.ItemDB.info()
+    RT:Print(("buscador de objetos: %d objetos con nombre, sacados de: %s"):format(n, #parts > 0 and table.concat(parts, ", ") or "ningún addon"))
+    return
+  end
+  toggle()
+end
 
 local ev = CreateFrame("Frame")
-for _, e in ipairs({"BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "BANKFRAME_OPENED", "PLAYERBANKSLOTS_CHANGED", "GET_ITEM_INFO_RECEIVED"}) do pcall(ev.RegisterEvent, ev, e) end
+for _, e in ipairs({"BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "BANKFRAME_OPENED", "PLAYERBANKSLOTS_CHANGED", "GET_ITEM_INFO_RECEIVED", "MERCHANT_SHOW", "MERCHANT_CLOSED"}) do pcall(ev.RegisterEvent, ev, e) end
 local pend, bankOpen
 ev:SetScript("OnEvent", function(_, e)
   if e == "BANKFRAME_OPENED" then bankOpen = true; C_Timer.After(0.5, function() pcall(scanBank); refresh() end); return end
@@ -526,4 +740,6 @@ RajneeCharDB = RajneeCharDB or {}
 RajneeCharDB.armory = RajneeCharDB.armory or {}
 CDB = RajneeCharDB.armory
 CDB.sets = CDB.sets or {}
+CDB.junk = CDB.junk or {}
+CDB.wish = CDB.wish or {}
 end)
