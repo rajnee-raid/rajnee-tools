@@ -293,6 +293,11 @@ function RT:Select(key, info)
   self:RefreshSide()
 end
 
+-- lo más grande que cabe en pantalla
+local function maxScale()
+  return math.max(0.5, math.min(UIParent:GetWidth() / W, UIParent:GetHeight() / H))
+end
+
 local function build()
   menu = CreateFrame("Frame", "RajneeToolsMenu", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
   menu:SetSize(W, H); menu:SetPoint("CENTER"); menu:SetFrameStrata("HIGH"); menu:SetToplevel(true)
@@ -340,28 +345,31 @@ local function build()
   local rl = flatButton(foot, "Recargar interfaz", 170, 30); rl:SetPoint("LEFT", 20, 0); rl:SetScript("OnClick", ReloadUI)
   local cl = flatButton(foot, "Cerrar", 150, 30); cl:SetPoint("RIGHT", -20, 0); cl:SetScript("OnClick", function() menu:Hide() end)
   local x = CreateFrame("Button", nil, menu, "UIPanelCloseButton"); x:SetPoint("TOPRIGHT", -2, -2)
-  -- tamaño
-  local sz = CreateFrame("Slider", nil, foot)
-  sz:SetOrientation("HORIZONTAL"); sz:SetSize(260, 16); sz:SetPoint("CENTER", 20, 0)
-  local track = tex(sz, "BACKGROUND", 0.25, 0.22, 0.2); track:SetHeight(4); track:SetPoint("LEFT"); track:SetPoint("RIGHT")
-  local th = sz:CreateTexture(nil, "OVERLAY"); th:SetSize(10, 16); th:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 1)
-  sz:SetThumbTexture(th)
-  local szl = font(foot, "GameFontHighlightSmall"); szl:SetPoint("RIGHT", sz, "LEFT", -12, 0)
-  local function label() szl:SetText(("Tamaño  %d%%"):format(math.floor((RT.uiScale or 1) * 100 + 0.5))) end
-  sz:SetValueStep(0.05); if sz.SetObeyStepOnDrag then sz:SetObeyStepOnDrag(true) end
-  sz:SetScript("OnShow", function(self) self:SetMinMaxValues(0.5, maxScale()); self:SetValue(RT.uiScale or 1); label() end)
-  sz:SetScript("OnMouseUp", function(self) RT:SetUIScale(self:GetValue()); label() end)
-  sz:SetScript("OnValueChanged", function(self, v) szl:SetText(("Tamaño  %d%%"):format(math.floor(v * 100 + 0.5))) end)
-  local fit = flatButton(foot, "Pantalla", 80, 24); fit:SetPoint("LEFT", sz, "RIGHT", 12, 0)
-  fit:SetScript("OnClick", function() RT:SetUIScale(maxScale() * 0.98); sz:SetMinMaxValues(0.5, maxScale()); sz:SetValue(RT.uiScale); label() end)
+  -- tamaño: botones − y + (y Ctrl + rueda del ratón sobre el menú)
+  local szl = font(foot, "GameFontHighlight"); szl:SetWidth(120); szl:SetJustifyH("CENTER")
+  local minus = flatButton(foot, "−", 34, 30); local plus = flatButton(foot, "+", 34, 30)
+  szl:SetPoint("CENTER", -40, 0)
+  minus:SetPoint("RIGHT", szl, "LEFT", -6, 0); plus:SetPoint("LEFT", szl, "RIGHT", 6, 0)
+  minus.text:SetText("-")
+  local function label() szl:SetText(("Tamaño %d%%"):format(math.floor((RT.uiScale or 1) * 100 + 0.5))) end
+  local function step(d) RT:SetUIScale(math.floor(((RT.uiScale or 1) + d) * 20 + 0.5) / 20); label() end
+  minus:SetScript("OnClick", function() step(-0.05) end)
+  plus:SetScript("OnClick", function() step(0.05) end)
+  local big = flatButton(foot, "Máximo", 90, 30); big:SetPoint("LEFT", plus, "RIGHT", 12, 0)
+  big:SetScript("OnClick", function() RT:SetUIScale(maxScale()); label() end)
+  big:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText("Lo más grande que cabe en tu pantalla", 1, 1, 1); GameTooltip:Show() end)
+  big:HookScript("OnLeave", function() GameTooltip:Hide() end)
+  local norm = flatButton(foot, "100%", 70, 30); norm:SetPoint("LEFT", big, "RIGHT", 6, 0)
+  norm:SetScript("OnClick", function() RT:SetUIScale(1); label() end)
+  menu:EnableMouseWheel(true)
+  menu:SetScript("OnMouseWheel", function(_, delta) if IsControlKeyDown() then step(delta * 0.05) end end)
+  menu:HookScript("OnShow", label)
+  label()
   RT:Select("home")
   menu:Hide() -- se crea oculto; ToggleMenu lo abre
 end
 
 -- escala de todo Rajnee Tools: menú y ventanas sueltas
-local function maxScale()
-  return math.max(0.5, math.min(UIParent:GetWidth() / W, UIParent:GetHeight() / H))
-end
 function RT:SetUIScale(v)
   v = math.max(0.5, math.min(v, maxScale()))
   RT.uiScale = v

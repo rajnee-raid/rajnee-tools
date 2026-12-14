@@ -1,3 +1,1 @@
-- Menú: deslizador «Tamaño» abajo para escalar todo Rajnee Tools (del 50% hasta lo que quepa en pantalla) y botón «Pantalla» para ocupar casi toda la pantalla. Todo escala junto, sin solaparse ni salirse.
-- Las ventanas de módulo abiertas dentro del menú se ajustan solas para caber enteras y llenar el espacio.
-- Menú un poco más grande por defecto; Armory con iconos y renglones más grandes.
+- Tamaño: en vez del deslizador, botones - y + (de 5% en 5%), «Máximo» (lo más grande que cabe en pantalla) y «100%». También Ctrl + rueda del ratón sobre el menú.
