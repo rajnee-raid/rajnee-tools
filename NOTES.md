@@ -1,1 +1,1 @@
-- Armory: al pasar el ratón solo sale el nombre de la pieza; con Shift, el tooltip completo y la comparación (cambia al momento al pulsar o soltar Shift).
+- F12: se asigna en cada inicio de sesión si está libre y no tienes otra tecla para Rajnee Tools; /rt f12 la asigna aunque esté ocupada.
