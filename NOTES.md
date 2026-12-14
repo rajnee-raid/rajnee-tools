@@ -1,1 +1,1 @@
-- Tamaño: en vez del deslizador, botones - y + (de 5% en 5%), «Máximo» (lo más grande que cabe en pantalla) y «100%». También Ctrl + rueda del ratón sobre el menú.
+- Armory: el golpe que da el juego (talentos) se suma a Spell Hit y a Total Spell Hit; arreglado el campo «Golpe a mano», que no se guardaba.

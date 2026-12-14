@@ -164,6 +164,13 @@ local function talentHit()
   return out, found
 end
 
+-- golpe que no viene de las piezas: el que da el juego (talentos…) o, si no lo da, el que leo de los talentos
+local function bonusHit()
+  local gm = GetSpellHitModifier and tonumber(GetSpellHitModifier())
+  if gm and gm > 0 then return {all = gm}, true end
+  return talentHit(), false
+end
+
 -- /armory talentos: qué dice cada talento que tienes (para afinar)
 local function debugTalents()
   if not (GetNumTalentTabs and GetNumTalents and GetTalentInfo) then RT:Print("no puedo leer los talentos en este cliente."); return end
@@ -444,7 +451,7 @@ local function render()
   local a, b = totals(inv, false), totals(inv, true)
   local any = next(sim) ~= nil
   local n = 0
-  local th0 = talentHit()
+  local th0 = bonusHit()
   local tmax = 0
   for k, v in pairs(th0) do if k ~= "all" and v > tmax then tmax = v end end
   local extraHit = tmax + (th0.all or 0) + (CDB.manualHit or 0)
@@ -475,7 +482,7 @@ local function render()
     end
   end
   -- golpe total con talentos y lo que metas a mano
-  local th = talentHit()
+  local th, fromGame = bonusHit()
   local manual = CDB.manualHit or 0
   local schools = {}
   for k in pairs(th) do if k ~= "all" then schools[#schools + 1] = k end end
@@ -503,10 +510,10 @@ local function render()
   end
   for j = n + 1, #win.statRows do win.statRows[j]:Hide() end
   local _, found = talentHit()
-  win.talentLine:SetText((#found > 0 and ("Talentos: " .. table.concat(found, " · ")) or "Talentos: no veo ninguno que dé golpe") .. (manual ~= 0 and ("  ·  a mano: " .. num(manual) .. "%") or ""))
+  win.talentLine:SetText((fromGame and "" or (#found > 0 and ("Talentos: " .. table.concat(found, " · ")) or "Talentos: no veo ninguno que dé golpe")) .. (manual ~= 0 and ((fromGame and "" or "  ·  ") .. "A mano: +" .. num(manual) .. "% sumado") or ""))
   win.statHead:SetText(any and "Llevas      Prueba     Dif." or "Llevas")
-  local gm = GetSpellHitModifier and GetSpellHitModifier()
-  win.gameHit:SetText(gm and ("El juego te da |cffffffff%s%%|r de golpe con hechizos por equipo y talentos"):format(gm) or "")
+  local gm = GetSpellHitModifier and tonumber(GetSpellHitModifier()) or 0
+  win.gameHit:SetText(fromGame and ("Golpe que da el juego (talentos…): |cffffffff%s%%|r, ya sumado arriba"):format(num(gm)) or "")
   win.foot.text:SetText(("Banco: %s  ·  solo estadísticas de las piezas (sin bonus de conjunto ni las del personaje)"):format(CDB.bankSeen and ("visto el " .. CDB.bankSeen) or "|cffe0a070abre el banco una vez|r"))
   -- conjuntos guardados
   local names = {}
@@ -750,7 +757,7 @@ local function build()
   local mh = CreateFrame("EditBox", nil, win.stats, "InputBoxTemplate"); mh:SetSize(40, 20); mh:SetPoint("BOTTOMRIGHT", -12, 26); mh:SetAutoFocus(false)
   local ml = UI.Text(win.stats, 11, false, C.dim); ml:SetPoint("RIGHT", mh, "LEFT", -8, 0); ml:SetText("Golpe a mano %")
   mh:SetText(CDB.manualHit and num(CDB.manualHit) or "0")
-  local function saveHit(self) CDB.manualHit = tonumber((self:GetText() or ""):gsub(",", ".")) or 0; self:ClearFocus(); refresh() end
+  local function saveHit(self) local t = (self:GetText() or ""):gsub(",", "."); CDB.manualHit = tonumber(t) or 0; self:ClearFocus(); refresh() end
   mh:SetScript("OnEnterPressed", saveHit); mh:SetScript("OnEditFocusLost", saveHit)
   mh:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText("Golpe extra a mano", 1, 1, 1); GameTooltip:AddLine("Se suma al golpe total: por si algún talento, buff o racial no lo leo solo.", 0.8, 0.8, 0.8, true); GameTooltip:Show() end)
   mh:SetScript("OnLeave", function() GameTooltip:Hide() end)
