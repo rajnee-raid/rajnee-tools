@@ -74,6 +74,15 @@ RT:RegisterModule({
 })
 
 RT:RegisterModule({
+  key = "armory", embed = true, name = "Armory", icon = "Interface\\Icons\\INV_Chest_Cloth_17",
+  tagline = "Todo tu equipo por hueco, probar piezas y guardar conjuntos",
+  desc = "Un renglón por hueco: a la izquierda, con fondo propio, lo que llevas puesto; a la derecha, todas las piezas que podrías ponerte de la mochila y el banco, con su tooltip y la diferencia respecto a lo que llevas. Clic en una pieza para probarla: el panel de estadísticas compara lo que llevas con el conjunto de prueba (intelecto, aguante, espíritu, poder con hechizos y por escuela, golpe y crítico con hechizos, maná cada 5 s, resistencias…). Puedes guardar conjuntos con nombre, volver a probarlos y ponértelos.",
+  cmds = {{"/armory", "Abrir o cerrar la ventana"}},
+  note = "Las estadísticas se leen del tooltip de cada pieza (con sus encantamientos). No cuenta bonus de conjunto. El banco se apunta al abrirlo.",
+  actions = function() return {{type = "button", label = "Abrir", fn = function() if RT.Armory then RT:OpenHere("RajneeArmoryFrame", RT.Armory.toggle) end end}} end,
+})
+
+RT:RegisterModule({
   key = "reputacion", embed = true, name = "Reputación", icon = "Interface\\Icons\\INV_Misc_Note_02",
   tagline = "Llegar a Honrado con tu campamento de comercio por lo más barato",
   desc = "Lee tu reputación con Durotar Supply and Logistics (o la Azeroth Commerce Authority) y te dice, paso a paso, lo que te falta para Honrado: primero los Sealed Writs que lleves en la mochila, luego cuánto Merchant's Favor necesitas, cuántos Forged Delivery Receipt (15 Favor, +50 de reputación cada uno) y cuántas Waylaid Crate vacías comprar. El Favor lo calcula con la caja Artisan más barata de llenar ahora mismo (módulo Cajas). El paso en el que estás sale resaltado y se actualiza solo.",

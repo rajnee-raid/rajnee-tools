@@ -1,1 +1,1 @@
-- Fórmulas y Recetas: icono en cada una y, al pasar el ratón, el tooltip del juego con lo que da el encantamiento o el objeto (cuando el addon conoce su número; si no, la descripción).
+- Nuevo módulo Armory (/armory): un renglón por hueco con lo que llevas (fondo propio) y todas las piezas de mochila y banco; clic para probar una pieza y comparar todas las estadísticas con lo que llevas; conjuntos guardados que puedes probar o ponerte.
