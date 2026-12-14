@@ -196,6 +196,54 @@ local TAILORING = {
   {"Bloodvine Boots", nil, "Zandalar Tribe · Amistoso", "raid", true, "Pies"},
 }
 local LISTS = {enchanting = FORMULAS, tailoring = TAILORING}
+
+-- números de hechizo (encantamientos) y de objeto (sastrería) para icono y tooltip.
+-- Se comprueban en el juego contra el nombre: si no coincide, no se usan.
+local SPELL_ID = {
+  ["Enchant Weapon - Crusader"] = 20034, ["Enchant Weapon - Mighty Intellect"] = 23804, ["Enchant Weapon - Mighty Spirit"] = 23803,
+  ["Enchant Weapon - Strength"] = 23799, ["Enchant Weapon - Agility"] = 23800, ["Enchant Bracer - Mana Regeneration"] = 23801,
+  ["Enchant Bracer - Healing"] = 23802, ["Enchant Weapon - Spell Power"] = 22749, ["Enchant Weapon - Healing Power"] = 22750,
+  ["Enchant Weapon - Superior Striking"] = 20031, ["Enchant 2H Weapon - Superior Impact"] = 20030, ["Enchant Weapon - Icy Chill"] = 20029,
+  ["Enchant Weapon - Unholy Weapon"] = 20033, ["Enchant 2H Weapon - Major Intellect"] = 20036, ["Enchant Weapon - Fiery Weapon"] = 13898,
+  ["Enchant Bracer - Greater Intellect"] = 20008, ["Enchant Bracer - Superior Strength"] = 20010, ["Enchant Bracer - Superior Stamina"] = 20011,
+  ["Enchant Gloves - Greater Agility"] = 20012, ["Enchant Gloves - Greater Strength"] = 20013, ["Enchant Cloak - Greater Resistance"] = 20014,
+  ["Enchant Boots - Greater Stamina"] = 20020, ["Enchant Boots - Greater Agility"] = 20023, ["Enchant Boots - Spirit"] = 20024,
+  ["Enchant Chest - Greater Stats"] = 20025, ["Enchant Gloves - Fire Power"] = 25078, ["Enchant Gloves - Frost Power"] = 25074,
+  ["Enchant Gloves - Shadow Power"] = 25073, ["Enchant Gloves - Superior Agility"] = 25080, ["Enchant Gloves - Threat"] = 25072,
+  ["Enchant Cloak - Greater Fire Resistance"] = 25081, ["Enchant Cloak - Greater Nature Resistance"] = 25082,
+  ["Enchant 2H Weapon - Agility"] = 27837, ["Brilliant Wizard Oil"] = 25128, ["Brilliant Mana Oil"] = 25127,
+}
+local ITEM_ID = {
+  ["Robe of the Archmage"] = 14152, ["Robe of the Void"] = 14153, ["Truefaith Vestments"] = 14154, ["Belt of the Archmage"] = 18405,
+  ["Felcloth Gloves"] = 18407, ["Inferno Gloves"] = 18408, ["Mooncloth Gloves"] = 18409, ["Cloak of Warding"] = 18413,
+  ["Mooncloth Bag"] = 14155, ["Bottomless Bag"] = 14156, ["Big Bag of Enchantment"] = 22249, ["Flarecore Wraps"] = 18263,
+  ["Flarecore Gloves"] = 16979, ["Flarecore Mantle"] = 16980, ["Flarecore Robe"] = 19156, ["Flarecore Leggings"] = 19165,
+  ["Wisdom of the Timbermaw"] = 19047, ["Mantle of the Timbermaw"] = 19050, ["Sylvan Vest"] = 22756, ["Sylvan Crown"] = 22757,
+  ["Sylvan Shoulders"] = 22758, ["Gaea's Embrace"] = 22660, ["Bloodvine Vest"] = 19682, ["Bloodvine Leggings"] = 19683, ["Bloodvine Boots"] = 19684,
+  ["Mooncloth Robe"] = 14138, ["Mooncloth Circlet"] = 14140, ["Mooncloth Vest"] = 14139, ["Mooncloth Shoulders"] = 14137,
+  ["Wizardweave Robe"] = 14128, ["Wizardweave Turban"] = 14130, ["Felcloth Robe"] = 14106, ["Felcloth Shoulders"] = 14112,
+  ["Runed Stygian Leggings"] = 22302, ["Runed Stygian Belt"] = 22301, ["Runed Stygian Boots"] = 22300,
+  ["Argent Boots"] = 19056, ["Argent Shoulders"] = 19059, ["Satchel of Cenarius"] = 22252, ["Gloves of Spell Mastery"] = 18454,
+  ["Ghostweave Hood"] = 14151,
+}
+local GENERIC_ICON = {enchanting = "Interface\\Icons\\Trade_Engraving", tailoring = "Interface\\Icons\\Trade_Tailoring"}
+local spellName = (C_Spell and C_Spell.GetSpellName) or function(id) return GetSpellInfo and (GetSpellInfo(id)) end
+local spellIcon = (C_Spell and C_Spell.GetSpellTexture) or GetSpellTexture
+-- {kind = "spell"|"item", id} solo si el número corresponde de verdad a esa receta
+local function resolve(name)
+  local sid = SPELL_ID[name]
+  if sid then
+    local ok, n = pcall(spellName, sid)
+    if ok and n and (n == name or n:lower() == name:lower() or name:lower():find(n:lower(), 1, true)) then return "spell", sid end
+  end
+  local iid = ITEM_ID[name]
+  if iid then
+    local gi = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+    local n = gi(iid)
+    if n == name then return "item", iid end
+    if not n and C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, iid) end
+  end
+end
 local SOURCES = {enchanting = "conquestcapped.com, method.gg", tailoring = "zockify.com, conquestcapped.com"}
 local CAT = {favor = "MERCHANT'S FAVOR", rep = "REPUTACIÓN Y TIENDAS", drop = "DROPS", unknown = "SIN FUENTE CONOCIDA", raid = "BANDA"}
 local CAT_ORDER = {"favor", "rep", "drop", "unknown", "raid"}
@@ -532,12 +580,13 @@ local function renderFormulas()
     i = i + 1
     local r = line(i)
     r:ClearAllPoints(); r:SetPoint("TOPLEFT", 0, -y); r:SetPoint("RIGHT", content, "RIGHT", 0, 0)
-    r.tip = nil; r.skipKey = nil; r.cb:Hide(); r:SetAlpha(1); r.icon:Hide(); r.c:SetText("")
+    r.tip = nil; r.skipKey = nil; r.cb:Hide(); r:SetAlpha(1); r.icon:Hide(); r.c:SetText(""); r.icon:SetDesaturated(false)
     r.h:SetShown(head); r.a:SetShown(not head); r.b:SetShown(not head); r.c:SetShown(not head)
     r.bg:SetColorTexture(1, 1, 1, head and 0 or ((i % 2 == 0) and 0.02 or 0))
     r:SetHeight(head and 26 or 34); y = y + (head and 28 or 35)
     if not head then
-      r.a:ClearAllPoints(); r.a:SetPoint("TOPLEFT", 12, -4); r.a:SetPoint("RIGHT", r, "RIGHT", -10, 0)
+      r.icon:ClearAllPoints(); r.icon:SetPoint("LEFT", 10, 0); r.icon:Show()
+      r.a:ClearAllPoints(); r.a:SetPoint("TOPLEFT", 40, -4); r.a:SetPoint("RIGHT", r, "RIGHT", -10, 0)
       r.b:ClearAllPoints(); r.b:SetPoint("TOPLEFT", r.a, "BOTTOMLEFT", 0, -2); r.b:SetPoint("RIGHT", r, "RIGHT", -10, 0); r.b:SetJustifyH("LEFT")
       r.a:SetTextColor(C.text[1], C.text[2], C.text[3]); r.b:SetTextColor(C.accent[1], C.accent[2], C.accent[3])
     end
@@ -581,9 +630,16 @@ local function renderFormulas()
       r.a:SetText(name .. (f[2] and ("  |cff8a8075" .. f[2] .. "|r") or ""))
       local cc = CAT_COL[f[4]]
       r.b:SetText(bySlot and (("|cff%02x%02x%02x%s|r  ·  %s"):format(math.floor(cc[1] * 255), math.floor(cc[2] * 255), math.floor(cc[3] * 255), CAT_SHORT[f[4]], f[3])) or f[3])
+      local kind, id = resolve(f[1])
+      local ic = kind == "spell" and spellIcon(id) or kind == "item" and ((C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(id)) or (GetItemIcon and GetItemIcon(id))) or nil
+      r.icon:SetIcon(ic or GENERIC_ICON[key])
       r.tip = function()
-        GameTooltip:SetText(f[1], 1, 1, 1)
+        local shown
+        if kind == "spell" then shown = pcall(GameTooltip.SetSpellByID, GameTooltip, id)
+        elseif kind == "item" then shown = pcall(GameTooltip.SetHyperlink, GameTooltip, "item:" .. id) end
+        if shown then GameTooltip:AddLine(" ") else GameTooltip:SetText(f[1], 1, 1, 1) end
         if f[2] then GameTooltip:AddLine(f[2], 0.8, 0.8, 0.8, true) end
+        if not shown then GameTooltip:AddLine("(todavía no tengo los datos del juego para esta receta)", 0.55, 0.55, 0.55, true) end
         GameTooltip:AddLine(f[3], C.accent[1], C.accent[2], C.accent[3], true)
         if f[4] == "favor" then GameTooltip:AddLine("Merchant's Favor: Beneris en Durotar Supply and Logistics (The Barrens). Alianza: Alynsia (Redridge).", 0.7, 0.7, 0.7, true) end
       end

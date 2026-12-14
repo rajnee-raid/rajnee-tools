@@ -1,1 +1,1 @@
-- Nuevo módulo Reputación (/repu): cuánto te falta para Honrado con Durotar Supply and Logistics y los pasos más baratos (writs que lleves, Merchant's Favor con la caja más barata, Forged Delivery Receipts y cajas vacías), con el paso actual resaltado.
+- Fórmulas y Recetas: icono en cada una y, al pasar el ratón, el tooltip del juego con lo que da el encantamiento o el objeto (cuando el addon conoce su número; si no, la descripción).
