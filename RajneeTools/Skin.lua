@@ -130,6 +130,10 @@ function UI.Window(name, w, h, opts)
   opts = opts or {}
   local f = CreateFrame("Frame", name, opts.parent or UIParent)
   f:SetSize(w, h)
+  UI.windows = UI.windows or {}
+  table.insert(UI.windows, f)
+  local sc = RT.uiScale or (RajneeToolsDB and RajneeToolsDB.uiScale)
+  if sc then f:SetScale(sc) end
   f:SetFrameStrata(opts.strata or "HIGH"); f:SetToplevel(true)
   f:EnableMouse(true); f:SetClampedToScreen(true)
   f.bg = UI.Solid(f, "BACKGROUND", C.bg, 0.97); f.bg:SetAllPoints()

@@ -1,7 +1,7 @@
 -- Rajnee Tools · menú principal (inspirado en EllesmereUI: barra lateral con logo y módulos, panel a la derecha)
 local RT = RajneeTools
 local C = RT.C
-local W, H, SIDE = 1340, 760, 230
+local W, H, SIDE = 1400, 900, 230
 
 local menu, sideItems, content, selected = nil, {}, nil, "home"
 local scroller, holder, embedded, infoBtn
@@ -219,7 +219,7 @@ end
 function RT:RestoreEmbedded()
   local f = embedded; if not f then return end
   embedded = nil
-  f:Hide(); f:SetParent(UIParent); f:SetFrameStrata(f.origStrata or "HIGH")
+  f:Hide(); f:SetParent(UIParent); f:SetFrameStrata(f.origStrata or "HIGH"); f:SetScale(RT.uiScale or 1)
   if f.close then f.close:Show() end
   if infoBtn then infoBtn:Hide() end
   f.docked = false
@@ -241,7 +241,12 @@ function RT:OpenHere(frameName, opener, force)
   f = _G[frameName]; if not f then return end
   f.origStrata = f.origStrata or f:GetFrameStrata()
   f:SetParent(holder); f:SetFrameStrata(menu:GetFrameStrata()); f:SetFrameLevel(menu:GetFrameLevel() + 10)
-  f:ClearAllPoints(); f:SetPoint("TOPLEFT", holder, "TOPLEFT", 12, -12)
+  -- que quepa entero en la zona de contenido (y la llene): escala propia según su tamaño
+  local hw, hh = holder:GetWidth() - 24, holder:GetHeight() - 24
+  local fs = math.min(hw / f:GetWidth(), hh / f:GetHeight(), 1.5)
+  if fs <= 0 or fs ~= fs then fs = 1 end
+  f:SetScale(fs)
+  f:ClearAllPoints(); f:SetPoint("TOP", holder, "TOP", 0, -12 / fs)
   f.docked = true
   if f.close then f.close:Hide() end
   f:Show(); scroller:Hide(); holder:Show()
@@ -335,11 +340,42 @@ local function build()
   local rl = flatButton(foot, "Recargar interfaz", 170, 30); rl:SetPoint("LEFT", 20, 0); rl:SetScript("OnClick", ReloadUI)
   local cl = flatButton(foot, "Cerrar", 150, 30); cl:SetPoint("RIGHT", -20, 0); cl:SetScript("OnClick", function() menu:Hide() end)
   local x = CreateFrame("Button", nil, menu, "UIPanelCloseButton"); x:SetPoint("TOPRIGHT", -2, -2)
+  -- tamaño
+  local sz = CreateFrame("Slider", nil, foot)
+  sz:SetOrientation("HORIZONTAL"); sz:SetSize(260, 16); sz:SetPoint("CENTER", 20, 0)
+  local track = tex(sz, "BACKGROUND", 0.25, 0.22, 0.2); track:SetHeight(4); track:SetPoint("LEFT"); track:SetPoint("RIGHT")
+  local th = sz:CreateTexture(nil, "OVERLAY"); th:SetSize(10, 16); th:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 1)
+  sz:SetThumbTexture(th)
+  local szl = font(foot, "GameFontHighlightSmall"); szl:SetPoint("RIGHT", sz, "LEFT", -12, 0)
+  local function label() szl:SetText(("Tamaño  %d%%"):format(math.floor((RT.uiScale or 1) * 100 + 0.5))) end
+  sz:SetValueStep(0.05); if sz.SetObeyStepOnDrag then sz:SetObeyStepOnDrag(true) end
+  sz:SetScript("OnShow", function(self) self:SetMinMaxValues(0.5, maxScale()); self:SetValue(RT.uiScale or 1); label() end)
+  sz:SetScript("OnMouseUp", function(self) RT:SetUIScale(self:GetValue()); label() end)
+  sz:SetScript("OnValueChanged", function(self, v) szl:SetText(("Tamaño  %d%%"):format(math.floor(v * 100 + 0.5))) end)
+  local fit = flatButton(foot, "Pantalla", 80, 24); fit:SetPoint("LEFT", sz, "RIGHT", 12, 0)
+  fit:SetScript("OnClick", function() RT:SetUIScale(maxScale() * 0.98); sz:SetMinMaxValues(0.5, maxScale()); sz:SetValue(RT.uiScale); label() end)
   RT:Select("home")
   menu:Hide() -- se crea oculto; ToggleMenu lo abre
 end
 
+-- escala de todo Rajnee Tools: menú y ventanas sueltas
+local function maxScale()
+  return math.max(0.5, math.min(UIParent:GetWidth() / W, UIParent:GetHeight() / H))
+end
+function RT:SetUIScale(v)
+  v = math.max(0.5, math.min(v, maxScale()))
+  RT.uiScale = v
+  RajneeToolsDB = RajneeToolsDB or {}
+  RajneeToolsDB.uiScale = v
+  if menu then menu:SetScale(v); menu:ClearAllPoints(); menu:SetPoint("CENTER") end
+  for _, f in ipairs(RT.UI.windows or {}) do if not f.docked then f:SetScale(v) end end
+end
+
 function RT:ToggleMenu()
-  if not menu then build() end
+  if not menu then
+    build()
+    RajneeToolsDB = RajneeToolsDB or {}
+    RT:SetUIScale(RajneeToolsDB.uiScale or math.min(1, maxScale() * 0.95))
+  end
   if menu:IsShown() then menu:Hide() else menu:Show(); RT:Select(selected) end
 end

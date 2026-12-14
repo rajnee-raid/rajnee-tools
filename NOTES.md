@@ -1,1 +1,3 @@
-- F12: se asigna en cada inicio de sesión si está libre y no tienes otra tecla para Rajnee Tools; /rt f12 la asigna aunque esté ocupada.
+- Menú: deslizador «Tamaño» abajo para escalar todo Rajnee Tools (del 50% hasta lo que quepa en pantalla) y botón «Pantalla» para ocupar casi toda la pantalla. Todo escala junto, sin solaparse ni salirse.
+- Las ventanas de módulo abiertas dentro del menú se ajustan solas para caber enteras y llenar el espacio.
+- Menú un poco más grande por defecto; Armory con iconos y renglones más grandes.

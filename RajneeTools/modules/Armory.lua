@@ -290,7 +290,7 @@ end
 -- Ventana
 -------------------------------------------------------------------------------
 local win, rows = nil, {}
-local ROW_H, ICON, LEFT_W, STAT_W = 36, 30, 690, 320
+local ROW_H, ICON, LEFT_W, STAT_W = 44, 38, 800, 330
 local WISH_X = LEFT_W - 8 - 3 * (ICON + 4) - 8 -- donde empieza la columna de deseados dentro del renglón
 local refresh
 
