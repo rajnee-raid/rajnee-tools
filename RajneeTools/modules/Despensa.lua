@@ -178,10 +178,10 @@ local function getRow(i)
   end)
   r.qty:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
   r.qty:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-  r.name = UI.Text(r, 13, true); r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 9, -1); r.name:SetPoint("RIGHT", r, "RIGHT", -196, 0); r.name:SetWordWrap(false)
-  r.eff = UI.Text(r, 11, false, C.dim); r.eff:SetPoint("BOTTOMLEFT", r.icon, "BOTTOMRIGHT", 9, 1); r.eff:SetPoint("RIGHT", r, "RIGHT", -196, 0); r.eff:SetWordWrap(false)
+  r.name = UI.Text(r, 13, true); r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 9, -1); r.name:SetPoint("RIGHT", r, "RIGHT", -204, 0); r.name:SetWordWrap(false)
+  r.eff = UI.Text(r, 11, false, C.dim); r.eff:SetPoint("BOTTOMLEFT", r.icon, "BOTTOMRIGHT", 9, 1); r.eff:SetPoint("RIGHT", r, "RIGHT", -204, 0); r.eff:SetWordWrap(false)
   -- pastilla de "tienes"
-  r.pill = CreateFrame("Frame", nil, r); r.pill:SetSize(40, 20); r.pill:SetPoint("RIGHT", -146, 0)
+  r.pill = CreateFrame("Frame", nil, r); r.pill:SetSize(58, 20); r.pill:SetPoint("RIGHT", -140, 0)
   r.pill.bg = UI.Solid(r.pill, "BACKGROUND", GREEN, 0.18); r.pill.bg:SetAllPoints()
   UI.Border(r.pill, GREEN, 0.7)
   r.have = UI.Text(r.pill, 12, true, GREEN); r.have:SetPoint("CENTER"); r.have:SetJustifyH("CENTER")
@@ -267,7 +267,12 @@ refreshInner = function()
           r.metric:SetTextColor(best and 1 or C.gold[1], best and 0.85 or C.gold[2], best and 0.45 or C.gold[3])
           if e.all > 0 then
             r.pill:Show(); r.none:Hide(); r.stripe:Show()
-            r.have:SetText(e.bags > 0 and e.bags or ("b" .. e.all))
+            -- mochila en verde; banco en azul con «b»
+            local bank = e.all - e.bags
+            local parts = {}
+            if e.bags > 0 then parts[#parts + 1] = tostring(e.bags) end
+            if bank > 0 then parts[#parts + 1] = "|cff8fb8ffb" .. bank .. "|r" end
+            r.have:SetText(table.concat(parts, " "))
             r.bg:SetColorTexture(GREEN[1], GREEN[2], GREEN[3], 0.07)
             r.icon:SetDesaturated(false)
           else
@@ -283,7 +288,7 @@ refreshInner = function()
   for j = i + 1, #rows do rows[j]:Hide() end
   content:SetHeight(math.max(1, y)); scroll.Update()
   local src = (Auctionator and Auctionator.API and Auctionator.API.v1) and "Auctionator" or (TSM_API and "TSM") or nil
-  frame.foot.text:SetText(src and ("Precios de " .. src .. " (último escaneo)  ·  tienes " .. nHave .. " de " .. #ITEMS .. " consumibles  ·  «b» = solo en el banco")
+  frame.foot.text:SetText(src and ("Precios de " .. src .. " (último escaneo)  ·  tienes " .. nHave .. " de " .. #ITEMS .. " consumibles  ·  «b» = en el banco")
     or "|cffff6060No encuentro Auctionator ni TSM: sin ellos no hay precios.|r")
   if frame.haveBtn then frame.haveBtn:SetActive(DB.onlyHave) end
   if frame.shopBtn then frame.shopBtn:SetActive(DB.shopping and true or false) end

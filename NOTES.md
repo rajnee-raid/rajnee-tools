@@ -1,1 +1,1 @@
-- Despensa: ventana más estrecha; botón «Lista de la compra» que pone una casilla de cantidad en cada consumible, suma el total al momento y crea la lista «Rajnee · Despensa» en Auctionator con cada objeto y su cantidad.
+- Despensa: la columna «Tienes» muestra a la vez lo de la mochila y lo del banco (b5 en azul).
