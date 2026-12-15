@@ -153,12 +153,34 @@ local function layout()
         local hl = b:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 1, 1, 0.15)
         b:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); pcall(GameTooltip.SetItemByID, GameTooltip, self.id); GameTooltip:Show() end)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        b.confirm = CreateFrame("Frame", nil, b); b.confirm:SetAllPoints(); b.confirm:SetFrameLevel(b:GetFrameLevel() + 5)
+        local cb = b.confirm:CreateTexture(nil, "OVERLAY"); cb:SetPoint("TOPLEFT", -3, 3); cb:SetPoint("BOTTOMRIGHT", 3, -3); cb:SetColorTexture(1, 0.82, 0.3, 0.35)
+        local ct = UI.Text(b.confirm, 10, true, {1, 1, 1}, "OVERLAY"); ct:SetPoint("BOTTOM", b, "TOP", 0, 4); ct:SetText("¿Seguro? Clic otra vez")
+        b.confirm:Hide()
+        -- se arma solo en la fase del clic que usa el juego (pulsar o soltar), para que no se use de golpe
+        b:SetScript("PostClick", function(self, _, down)
+          if not self.flask or InCombatLockdown() then return end
+          local phase = GetCVarBool and GetCVarBool("ActionButtonUseKeyDown")
+          if (down and true or false) ~= (phase and true or false) then return end
+          if self.armed then
+            self.armed = false; self.confirm:Hide(); self:SetAttribute("type", nil)
+          else
+            self.armed = true; self.confirm:Show(); self:SetAttribute("type", "item")
+            C_Timer.After(4, function()
+              if self.armed and not InCombatLockdown() then self.armed = false; self.confirm:Hide(); self:SetAttribute("type", nil) end
+            end)
+          end
+        end)
         buttons[n] = b
       end
       local use = pick(e)
       b.id = use
-      b:SetAttribute("type", "item")
+      -- los frascos piden confirmación: primer clic arma, segundo (en 4 s) lo usa
+      local flask = ((GII(use) or "") .. " " .. (useText(use) or "")):lower():find("flask", 1, true) and true or false
+      b.flask, b.armed = flask, false
+      b:SetAttribute("type", (not flask) and "item" or nil)
       b:SetAttribute("item", "item:" .. use)
+      if b.confirm then b.confirm:Hide() end
       b:SetAttribute("target-slot", isWeapon(e) and 16 or nil) -- aceites: directamente al arma
       local ok, _, _, _, _, icon = pcall(GIII, use)
       b.ic:SetTexture(ok and icon or "Interface\\Icons\\INV_Misc_QuestionMark")

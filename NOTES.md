@@ -1,3 +1,1 @@
-- Menú: deslizador de tamaño (arrastrar, clic en la barra o rueda del ratón) en lugar de los botones.
-- Recordatorios: flechas para reordenar y deslizador de separación entre iconos; los aceites cuentan como puestos con cualquier aceite o piedra en el arma, y al clicarlos se aplican directamente al arma.
-- Despensa: añadida Major Healing Potion.
+- Recordatorios: los frascos piden confirmación (primer clic: «¿Seguro? Clic otra vez»; segundo clic en 4 s lo usa).
