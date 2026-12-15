@@ -144,6 +144,26 @@ local WIDTH = 470
 local tab, paintTab
 local GREEN = {0.35, 0.85, 0.45}
 
+-- ¿el efecto sigue tras morir? Lo dice el propio objeto («This effect persists through death»);
+-- los aceites y piedras se quedan en el arma.
+local persistCache = {}
+local function persists(id)
+  if not id then return end
+  if persistCache[id] ~= nil then return persistCache[id] end
+  local lines = {}
+  if C_TooltipInfo and C_TooltipInfo.GetItemByID then
+    local ok, d = pcall(C_TooltipInfo.GetItemByID, id)
+    if ok and d and d.lines then for _, l in ipairs(d.lines) do if l.leftText then lines[#lines + 1] = l.leftText:lower() end end end
+  end
+  if #lines < 2 then return end -- aún sin datos
+  local txt = table.concat(lines, " ")
+  local v = txt:find("persists through death", 1, true) and true or (txt:find("weapon", 1, true) and txt:find("use:", 1, true)) and true or false
+  persistCache[id] = v
+  return v
+end
+local SKULL_OK = "|TInterface\\TargetingFrame\\UI-TargetingFrame-Skull:13:13:0:0:64:64:0:64:0:64:100:230:115|t"
+local SKULL_NO = "|TInterface\\TargetingFrame\\UI-TargetingFrame-Skull:13:13:0:0:64:64:0:64:0:64:255:95:85|t"
+
 local function rowTip(self)
   if not self.item then return end
   GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -154,6 +174,11 @@ local function rowTip(self)
     GameTooltip:AddDoubleLine("Tienes", self.bags .. " en bolsas" .. (self.all > self.bags and (" · " .. (self.all - self.bags) .. " en el banco") or ""), 0.8, 0.8, 0.8, 0.4, 1, 0.5)
   end
   if self.item[7] then GameTooltip:AddLine(self.item[7], 1, 0.82, 0, true) end
+  if self.item[3] == "buff" then
+    local p = persists(self.id)
+    if p == true then GameTooltip:AddLine(SKULL_OK .. " Sigue puesto aunque mueras", 0.4, 0.9, 0.45)
+    elseif p == false then GameTooltip:AddLine(SKULL_NO .. " Se pierde al morir", 1, 0.37, 0.33) end
+  end
   if self.alts and #self.alts > 0 then
     GameTooltip:AddLine(" ")
     GameTooltip:AddLine("Hacen lo mismo (no se acumulan):", 0.86, 0.6, 0.42)
@@ -290,7 +315,8 @@ refreshInner = function()
           local q
           if e.id and GII then local ok2, _, _, qq = pcall(GII, e.id); if ok2 then q = qq end end
           local qc = UI.Q[q or 1] or UI.Q[1]
-          r.name:SetText(e.it[1]); r.name:SetTextColor(qc[1], qc[2], qc[3])
+          local pv = sec.key == "buff" and persists(e.id)
+          r.name:SetText(e.it[1] .. (pv == true and ("  " .. SKULL_OK) or pv == false and ("  " .. SKULL_NO) or "")); r.name:SetTextColor(qc[1], qc[2], qc[3])
           r.alts = e.alts
           r.eff:SetText(e.it[4] .. (e.alts and #e.alts > 0 and ("  ·  el más barato de " .. (#e.alts + 1)) or (e.it[7] and ("  ·  " .. e.it[7]) or "")))
           r.price:SetText(UI.Money(e.p, 12) or "|cff6f665csin precio|r")
@@ -317,7 +343,7 @@ refreshInner = function()
   for j = i + 1, #rows do rows[j]:Hide() end
   content:SetHeight(math.max(1, y)); scroll.Update()
   local src = (Auctionator and Auctionator.API and Auctionator.API.v1) and "Auctionator" or (TSM_API and "TSM") or nil
-  frame.foot.text:SetText(src and ("Precios de " .. src .. " (último escaneo)  ·  tienes " .. nHave .. " de " .. #ITEMS .. " consumibles")
+  frame.foot.text:SetText(src and ("Precios de " .. src .. "  ·  " .. SKULL_OK .. " sigue al morir  " .. SKULL_NO .. " se pierde")
     or "|cffff6060No encuentro Auctionator ni TSM: sin ellos no hay precios.|r")
   if frame.haveBtn then frame.haveBtn:SetActive(DB.onlyHave) end
   if frame.shopBtn then frame.shopBtn:SetActive(DB.shopping and true or false) end

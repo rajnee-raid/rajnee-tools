@@ -1,2 +1,1 @@
-- Recordatorios: un recordatorio puede valer con varios objetos («+ otro»: Lobster Stew o Baked Salmon); usa el que tengas y cuenta todos.
-- Recordatorios: la comida se detecta por «Well Fed» o por su número en el texto del buff (28 → +28 SP); «Efecto a buscar» acepta el nombre del buff o un trozo de su texto.
+- Despensa: calavera verde junto a los consumibles cuyo efecto sigue al morir (frascos, aceites…) y roja en los que se pierden (elixires, comida…); se lee del propio objeto.
