@@ -178,14 +178,16 @@ local function getRow(i)
   end)
   r.qty:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
   r.qty:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-  r.name = UI.Text(r, 13, true); r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 9, -1); r.name:SetPoint("RIGHT", r, "RIGHT", -204, 0); r.name:SetWordWrap(false)
-  r.eff = UI.Text(r, 11, false, C.dim); r.eff:SetPoint("BOTTOMLEFT", r.icon, "BOTTOMRIGHT", 9, 1); r.eff:SetPoint("RIGHT", r, "RIGHT", -204, 0); r.eff:SetWordWrap(false)
+  r.name = UI.Text(r, 13, true); r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 9, -1); r.name:SetPoint("RIGHT", r, "RIGHT", -206, 0); r.name:SetWordWrap(false)
+  r.eff = UI.Text(r, 11, false, C.dim); r.eff:SetPoint("BOTTOMLEFT", r.icon, "BOTTOMRIGHT", 9, 1); r.eff:SetPoint("RIGHT", r, "RIGHT", -206, 0); r.eff:SetWordWrap(false)
   -- pastilla de "tienes"
-  r.pill = CreateFrame("Frame", nil, r); r.pill:SetSize(58, 20); r.pill:SetPoint("RIGHT", -140, 0)
+  r.pill = CreateFrame("Frame", nil, r); r.pill:SetSize(34, 20); r.pill:SetPoint("RIGHT", -168, 0)
   r.pill.bg = UI.Solid(r.pill, "BACKGROUND", GREEN, 0.18); r.pill.bg:SetAllPoints()
   UI.Border(r.pill, GREEN, 0.7)
   r.have = UI.Text(r.pill, 12, true, GREEN); r.have:SetPoint("CENTER"); r.have:SetJustifyH("CENTER")
   r.none = UI.Text(r, 12, false, {0.4, 0.37, 0.33}); r.none:SetPoint("CENTER", r.pill, "CENTER"); r.none:SetText("—")
+  -- columna del banco
+  r.bank = UI.Text(r, 12, true, {0.56, 0.72, 1}); r.bank:SetPoint("CENTER", r, "RIGHT", -132, 0); r.bank:SetJustifyH("CENTER")
   r.price = UI.Text(r, 12, false); r.price:SetPoint("RIGHT", -60, 0); r.price:SetJustifyH("RIGHT")
   r.metric = UI.Text(r, 13, true, C.gold); r.metric:SetPoint("RIGHT", -10, 0); r.metric:SetJustifyH("RIGHT")
   -- cabecera de sección
@@ -209,7 +211,7 @@ local function asHeader(r, on)
   r.qty:SetShown(not on and DB.shopping and true or false)
   r.icon:ClearAllPoints(); r.icon:SetPoint("LEFT", (DB.shopping and not on) and 54 or 10, 0)
   r.icon:SetShown(not on); r.name:SetShown(not on); r.eff:SetShown(not on); r.price:SetShown(not on); r.metric:SetShown(not on)
-  r.pill:SetShown(false); r.none:SetShown(false); r.stripe:SetShown(false)
+  r.pill:SetShown(false); r.none:SetShown(false); r.stripe:SetShown(false); r.bank:SetShown(false)
   r.chev:SetShown(on); r.head:SetShown(on); r.unit:SetShown(on); r.hline:SetShown(on)
   r:SetHeight(on and HEADH or ROWH)
 end
@@ -265,14 +267,11 @@ refreshInner = function()
           local best = k == 1 and e.m and e.m > 0
           r.metric:SetText(sec.key == "none" and "" or ((best and "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_1:12:12|t " or "") .. fmt(e.m)))
           r.metric:SetTextColor(best and 1 or C.gold[1], best and 0.85 or C.gold[2], best and 0.45 or C.gold[3])
+          local bank = (e.all or 0) - (e.bags or 0)
+          r.bank:SetText(bank > 0 and tostring(bank) or "|cff4a4540—|r"); r.bank:Show()
           if e.all > 0 then
-            r.pill:Show(); r.none:Hide(); r.stripe:Show()
-            -- mochila en verde; banco en azul con «b»
-            local bank = e.all - e.bags
-            local parts = {}
-            if e.bags > 0 then parts[#parts + 1] = tostring(e.bags) end
-            if bank > 0 then parts[#parts + 1] = "|cff8fb8ffb" .. bank .. "|r" end
-            r.have:SetText(table.concat(parts, " "))
+            r.pill:SetShown(e.bags > 0); r.none:SetShown(e.bags == 0); r.stripe:Show()
+            r.have:SetText(tostring(e.bags))
             r.bg:SetColorTexture(GREEN[1], GREEN[2], GREEN[3], 0.07)
             r.icon:SetDesaturated(false)
           else
@@ -288,7 +287,7 @@ refreshInner = function()
   for j = i + 1, #rows do rows[j]:Hide() end
   content:SetHeight(math.max(1, y)); scroll.Update()
   local src = (Auctionator and Auctionator.API and Auctionator.API.v1) and "Auctionator" or (TSM_API and "TSM") or nil
-  frame.foot.text:SetText(src and ("Precios de " .. src .. " (último escaneo)  ·  tienes " .. nHave .. " de " .. #ITEMS .. " consumibles  ·  «b» = en el banco")
+  frame.foot.text:SetText(src and ("Precios de " .. src .. " (último escaneo)  ·  tienes " .. nHave .. " de " .. #ITEMS .. " consumibles")
     or "|cffff6060No encuentro Auctionator ni TSM: sin ellos no hay precios.|r")
   if frame.haveBtn then frame.haveBtn:SetActive(DB.onlyHave) end
   if frame.shopBtn then frame.shopBtn:SetActive(DB.shopping and true or false) end
@@ -363,7 +362,7 @@ local function build()
   frame.cartBar = cb
   frame.updateCart = updateCart
   local function col(txt, x, j) local t = UI.Text(cols, 10, true, C.dim); t:SetPoint(j or "RIGHT", cols, "RIGHT", x, 0); t:SetText(txt); t:SetJustifyH("RIGHT"); return t end
-  col("TIENES", -150); col("PRECIO", -60); col("RINDE", -10)
+  col("MOCHILA", -160); col("BANCO", -116); col("PRECIO", -60); col("RINDE", -10)
   frame.foot = UI.Footer(frame, 24)
   scroll = UI.Scroll(frame.body)
   scroll:SetPoint("TOPLEFT", 0, -28); scroll:SetPoint("BOTTOMRIGHT", 0, 24)

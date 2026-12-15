@@ -1,1 +1,1 @@
-- Despensa: la columna «Tienes» muestra a la vez lo de la mochila y lo del banco (b5 en azul).
+- Despensa: dos columnas, «Mochila» y «Banco», con lo que tienes en cada sitio.
