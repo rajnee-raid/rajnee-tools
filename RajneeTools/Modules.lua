@@ -74,6 +74,15 @@ RT:RegisterModule({
 })
 
 RT:RegisterModule({
+  key = "buffs", embed = true, name = "Recordatorios", icon = "Interface\\Icons\\INV_Potion_97",
+  tagline = "Los consumibles de banda que te faltan, a un clic",
+  desc = "Añade tus consumibles (frascos, elixires, comida, aceites…). Fuera de combate y en banda (o donde elijas) aparece una barra con los iconos de los que no llevas puestos; clic en uno y lo usas. Si no te queda ninguno sale en gris. Debajo de cada icono, lo que hace («+400 HP»), que puedes cambiar. En combate la barra se esconde sola.",
+  cmds = {{"/recordatorios", "Abrir o cerrar la configuración"}},
+  note = "La barra se mueve con la opción «Barra desbloqueada». Si un consumible no se detecta como puesto, escribe en «Efecto a buscar» el nombre exacto del buff.",
+  actions = function() return {{type = "button", label = "Abrir", fn = function() if RT.Buffs then RT:OpenHere("RajneeBuffsFrame", RT.Buffs.toggle) end end}} end,
+})
+
+RT:RegisterModule({
   key = "armory", embed = true, name = "Armory", icon = "Interface\\Icons\\INV_Chest_Cloth_17",
   tagline = "Todo tu equipo por hueco, probar piezas y guardar conjuntos",
   desc = "Un renglón por hueco: a la izquierda, con fondo propio, lo que llevas puesto; a la derecha, todas las piezas que podrías ponerte de la mochila y el banco, con su tooltip y la diferencia respecto a lo que llevas. Clic en una pieza para probarla: el panel de estadísticas compara lo que llevas con el conjunto de prueba (intelecto, aguante, espíritu, poder con hechizos y por escuela, golpe y crítico con hechizos, maná cada 5 s, resistencias…). Puedes guardar conjuntos con nombre, volver a probarlos y ponértelos.",

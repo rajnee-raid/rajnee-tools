@@ -1,0 +1,286 @@
+-- Rajnee Tools · Recordatorios: tus consumibles de banda.
+-- Fuera de combate (en banda, o donde elijas) enseña los iconos de los consumibles cuyo efecto no
+-- llevas puesto. Clic en el icono y lo usas. En gris si no te queda ninguno. Debajo, lo que hace.
+local RT = RajneeTools
+RT:ModuleBody("buffs", function()
+local UI, C = RT.UI, RT.C
+local DB
+
+local GII = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+local function GIII(x) local f = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant; return f(x) end
+local function itemSpell(id)
+  local f = (C_Item and C_Item.GetItemSpell) or GetItemSpell
+  if not f then return end
+  local ok, name, sid = pcall(f, id)
+  if ok then return name, sid end
+end
+local function count(id)
+  local f = (C_Item and C_Item.GetItemCount) or GetItemCount
+  return f and (f(id) or 0) or 0
+end
+
+-- ¿llevo puesto el efecto?
+local function hasAura(e)
+  local want = {}
+  if e.aura and e.aura ~= "" then want[e.aura:lower()] = true end
+  local sname, sid = itemSpell(e.id)
+  if sname then want[sname:lower()] = true end
+  if sname and (sname == "Food" or sname == "Food & Drink" or sname:find("^Food")) and not (e.aura and e.aura ~= "") then want["well fed"] = true end
+  if sid and C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID and C_UnitAuras.GetPlayerAuraBySpellID(sid) then return true end
+  for i = 1, 40 do
+    local name
+    if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
+      local d = C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL"); name = d and d.name
+    elseif UnitBuff then name = UnitBuff("player", i) end
+    if not name then break end
+    if want[name:lower()] then return true end
+  end
+  return false
+end
+
+-- texto corto de lo que hace, sacado de su «Use:»
+local SHORT = {
+  {"maximum health", "HP"}, {"health", "HP"}, {"maximum mana", "Mana"}, {"mana every 5", "MP5"}, {"mana per 5", "MP5"},
+  {"spell damage", "SP"}, {"damage and healing done by magical spells", "SP"}, {"magical spells", "SP"}, {"fire spell", "Fire SP"},
+  {"frost spell", "Frost SP"}, {"arcane", "Arcane SP"}, {"intellect", "Int"}, {"spirit", "Spi"}, {"stamina", "Sta"},
+  {"agility", "Agi"}, {"strength", "Str"}, {"attack power", "AP"}, {"armor", "Armor"}, {"critical", "Crit"}, {"resistance", "Res"},
+}
+local function useText(id)
+  local lines = {}
+  if C_TooltipInfo and C_TooltipInfo.GetItemByID then
+    local ok, d = pcall(C_TooltipInfo.GetItemByID, id)
+    if ok and d and d.lines then for _, l in ipairs(d.lines) do if l.leftText then lines[#lines + 1] = l.leftText end end end
+  end
+  for _, t in ipairs(lines) do
+    local u = t:match("^Use: (.+)")
+    if u then return u end
+  end
+end
+local function autoLabel(id)
+  local u = useText(id)
+  if not u then return "" end
+  local lu = u:lower()
+  local n = lu:match("by (%d+)") or lu:match("(%d+)")
+  if n then
+    for _, s in ipairs(SHORT) do if lu:find(s[1], 1, true) then return "+" .. n .. " " .. s[2] end end
+    return "+" .. n
+  end
+  return u:sub(1, 14)
+end
+
+-------------------------------------------------------------------------------
+-- Barra de iconos (botones seguros: clic = usar el objeto)
+-------------------------------------------------------------------------------
+local bar, buttons = nil, {}
+local SIZE = 40
+
+local function inPlace()
+  if DB.where == "always" then return true end
+  local inInst, kind = IsInInstance()
+  if DB.where == "party" then return inInst and (kind == "raid" or kind == "party") end
+  return (IsInRaid and IsInRaid()) or (inInst and kind == "raid")
+end
+
+local function layout()
+  if not bar or InCombatLockdown() then return end
+  local show = DB.enabled ~= false and inPlace()
+  local n = 0
+  for _, e in ipairs(DB.list) do
+    if show and not hasAura(e) then
+      n = n + 1
+      local b = buttons[n]
+      if not b then
+        b = CreateFrame("Button", "RajneeBuffButton" .. n, bar, "SecureActionButtonTemplate")
+        b:SetSize(SIZE, SIZE)
+        b:RegisterForClicks("AnyUp", "AnyDown")
+        b.bg = UI.Solid(b, "BACKGROUND", {0, 0, 0}, 1); b.bg:SetAllPoints()
+        b.ic = b:CreateTexture(nil, "ARTWORK"); b.ic:SetPoint("TOPLEFT", 1, -1); b.ic:SetPoint("BOTTOMRIGHT", -1, 1); b.ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        b.n = UI.Text(b, 11, true, {1, 1, 1}, "OVERLAY"); b.n:SetPoint("BOTTOMRIGHT", -2, 2)
+        b.t = UI.Text(b, 11, true, {1, 0.82, 0.3}); b.t:SetPoint("TOP", b, "BOTTOM", 0, -3); b.t:SetWidth(SIZE + 30); b.t:SetJustifyH("CENTER")
+        local hl = b:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 1, 1, 0.15)
+        b:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); pcall(GameTooltip.SetItemByID, GameTooltip, self.id); GameTooltip:Show() end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        buttons[n] = b
+      end
+      b.id = e.id
+      b:SetAttribute("type", "item")
+      b:SetAttribute("item", "item:" .. e.id)
+      local ok, _, _, _, _, icon = pcall(GIII, e.id)
+      b.ic:SetTexture(ok and icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+      local c = count(e.id)
+      b.ic:SetDesaturated(c == 0); b.ic:SetAlpha(c == 0 and 0.5 or 1)
+      b.n:SetText(c > 0 and c or "")
+      b.t:SetText((e.label and e.label ~= "") and e.label or autoLabel(e.id))
+      b.t:SetTextColor(c == 0 and 0.5 or 1, c == 0 and 0.5 or 0.82, c == 0 and 0.5 or 0.3)
+      b:ClearAllPoints(); b:SetPoint("LEFT", bar, "LEFT", 8 + (n - 1) * (SIZE + 30), 0)
+      b:Show()
+    end
+  end
+  for j = n + 1, #buttons do buttons[j]:Hide() end
+  bar:SetWidth(math.max(120, 16 + n * (SIZE + 30) - 30 + SIZE / 2))
+  bar.label:SetShown(not DB.locked)
+  bar.drag:SetShown(not DB.locked)
+  if n == 0 and DB.locked then bar:SetAlpha(0) else bar:SetAlpha(1) end
+end
+
+local function buildBar()
+  bar = CreateFrame("Frame", "RajneeBuffBar", UIParent, "SecureHandlerStateTemplate")
+  bar:SetSize(200, SIZE + 24)
+  bar:SetFrameStrata("MEDIUM")
+  bar:SetMovable(true); bar:SetClampedToScreen(true)
+  local p = DB.pos
+  if p then bar:SetPoint(p[1], UIParent, p[2], p[3], p[4]) else bar:SetPoint("CENTER", 0, 160) end
+  bar:SetScale(DB.scale or 1)
+  -- tirador para moverla (solo desbloqueada)
+  bar.drag = CreateFrame("Frame", nil, bar)
+  bar.drag:SetAllPoints(); bar.drag:EnableMouse(true); bar.drag:RegisterForDrag("LeftButton")
+  bar.drag:SetFrameLevel(bar:GetFrameLevel() + 20)
+  UI.Solid(bar.drag, "BACKGROUND", C.accent, 0.15):SetAllPoints()
+  bar.drag:SetScript("OnDragStart", function() if not InCombatLockdown() then bar:StartMoving() end end)
+  bar.drag:SetScript("OnDragStop", function()
+    bar:StopMovingOrSizing()
+    local a, _, b2, x, y = bar:GetPoint()
+    DB.pos = {a, b2, x, y}
+  end)
+  bar.label = UI.Text(bar.drag, 10, true, C.accent); bar.label:SetPoint("BOTTOM", bar, "TOP", 0, 2); bar.label:SetText("Recordatorios · arrástrame (bloquéalo en el módulo)")
+  -- en combate, fuera (de forma segura)
+  if RegisterStateDriver then RegisterStateDriver(bar, "visibility", "[combat] hide; show") end
+end
+
+-------------------------------------------------------------------------------
+-- Ventana de configuración
+-------------------------------------------------------------------------------
+local win, rows = nil, {}
+local refreshWin
+
+local function addItem(id)
+  id = tonumber(id); if not id then return end
+  for _, e in ipairs(DB.list) do if e.id == id then RT:Print("ya está en la lista."); return end end
+  table.insert(DB.list, {id = id})
+  if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+  layout(); refreshWin()
+end
+
+refreshWin = function()
+  if not win or not win:IsShown() then return end
+  local y = 0
+  for i, e in ipairs(DB.list) do
+    local r = rows[i]
+    if not r then
+      r = CreateFrame("Frame", nil, win.list.child); r:SetHeight(40)
+      r.bg = r:CreateTexture(nil, "BACKGROUND"); r.bg:SetAllPoints()
+      r.ic = r:CreateTexture(nil, "ARTWORK"); r.ic:SetSize(30, 30); r.ic:SetPoint("LEFT", 8, 0); r.ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+      r.name = UI.Text(r, 12, true); r.name:SetPoint("TOPLEFT", 46, -4); r.name:SetWidth(170); r.name:SetJustifyH("LEFT"); r.name:SetWordWrap(false)
+      r.st = UI.Text(r, 10, false, C.dim); r.st:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -3)
+      r.lab = CreateFrame("EditBox", nil, r, "InputBoxTemplate"); r.lab:SetSize(90, 20); r.lab:SetPoint("LEFT", 236, 0); r.lab:SetAutoFocus(false)
+      r.aura = CreateFrame("EditBox", nil, r, "InputBoxTemplate"); r.aura:SetSize(120, 20); r.aura:SetPoint("LEFT", r.lab, "RIGHT", 12, 0); r.aura:SetAutoFocus(false)
+      r.del = UI.Button(r, "Quitar", 54, 20, 9); r.del:SetPoint("RIGHT", -8, 0)
+      r.labPh = UI.Text(r.lab, 10, false, C.dim); r.labPh:SetPoint("LEFT", 2, 0)
+      r.auraPh = UI.Text(r.aura, 10, false, C.dim); r.auraPh:SetPoint("LEFT", 2, 0)
+      local function save(self, key) local v = (self:GetText() or ""):gsub("^%s+", ""):gsub("%s+$", ""); if r.e then r.e[key] = v ~= "" and v or nil end; self:ClearFocus(); layout() end
+      r.lab:SetScript("OnEnterPressed", function(self) save(self, "label") end); r.lab:SetScript("OnEditFocusLost", function(self) save(self, "label") end)
+      r.aura:SetScript("OnEnterPressed", function(self) save(self, "aura") end); r.aura:SetScript("OnEditFocusLost", function(self) save(self, "aura") end)
+      rows[i] = r
+    end
+    r.e = e
+    r:ClearAllPoints(); r:SetPoint("TOPLEFT", 0, -y); r:SetPoint("RIGHT", win.list.child, "RIGHT", 0, 0)
+    r.bg:SetColorTexture(1, 1, 1, (i % 2 == 0) and 0.03 or 0)
+    local ok, _, _, _, _, icon = pcall(GIII, e.id); r.ic:SetTexture(ok and icon or nil)
+    local name, _, q = GII(e.id)
+    local qc = UI.Q[q or 1] or UI.Q[1]
+    r.name:SetText(name or ("objeto " .. e.id)); r.name:SetTextColor(qc[1], qc[2], qc[3])
+    local c = count(e.id)
+    r.st:SetText((hasAura(e) and "|cff66e673lo llevas puesto|r" or "|cffe0a070no lo llevas|r") .. "  ·  tienes " .. c)
+    if not r.lab:HasFocus() then r.lab:SetText(e.label or "") end
+    if not r.aura:HasFocus() then r.aura:SetText(e.aura or "") end
+    r.labPh:SetText(autoLabel(e.id)); r.labPh:SetShown((e.label or "") == "" and not r.lab:HasFocus())
+    r.auraPh:SetText((itemSpell(e.id)) or "efecto"); r.auraPh:SetShown((e.aura or "") == "" and not r.aura:HasFocus())
+    r.del:SetScript("OnClick", function() for k, v in ipairs(DB.list) do if v == e then table.remove(DB.list, k) break end end; layout(); refreshWin() end)
+    r:Show()
+    y = y + 41
+  end
+  for j = #DB.list + 1, #rows do rows[j]:Hide() end
+  win.list.child:SetHeight(math.max(1, y)); win.list.Update()
+  win.empty:SetShown(#DB.list == 0)
+  win.onBtn:SetText(DB.enabled ~= false and "Activado" or "Apagado"); win.onBtn:SetActive(DB.enabled ~= false)
+  win.lockBtn:SetText(DB.locked and "Barra bloqueada" or "Barra desbloqueada"); win.lockBtn:SetActive(DB.locked and true or false)
+  local W = {raid = "En banda", party = "Banda y mazmorra", always = "Siempre"}
+  win.whereBtn:SetText("Cuándo: " .. W[DB.where or "raid"])
+end
+
+local function buildWin()
+  win = UI.Window("RajneeBuffsFrame", 560, 460, {title = "Recordatorios", sub = "Consumibles que te faltan fuera de combate · clic para usarlos", icon = "Interface\\Icons\\INV_Potion_97", db = DB})
+  local top = CreateFrame("Frame", nil, win.body); top:SetPoint("TOPLEFT"); top:SetPoint("TOPRIGHT"); top:SetHeight(60)
+  -- añadir
+  local ab = CreateFrame("EditBox", nil, top, "InputBoxTemplate"); ab:SetSize(240, 20); ab:SetPoint("TOPLEFT", 14, -8); ab:SetAutoFocus(false)
+  local ph = UI.Text(ab, 11, false, C.dim); ph:SetPoint("LEFT", 2, 0); ph:SetText("Añadir: arrastra, Shift+clic o nº")
+  ab:SetScript("OnTextChanged", function(self) ph:SetShown(self:GetText() == "" and not self:HasFocus()) end)
+  ab:SetScript("OnEditFocusGained", function() ph:Hide() end)
+  local function submit()
+    local t = ab:GetText() or ""
+    local id = tonumber(t:match("item:(%d+)")) or tonumber(t)
+    if not id then local _, l = GII(t); id = l and tonumber(l:match("item:(%d+)")) end
+    if id then addItem(id) else RT:Print("no reconozco ese objeto: arrástralo o haz Shift+clic sobre él.") end
+    ab:SetText(""); ab:ClearFocus()
+  end
+  ab:SetScript("OnEnterPressed", submit)
+  ab:SetScript("OnReceiveDrag", function() local k, id = GetCursorInfo(); if k == "item" then ClearCursor(); addItem(id) end end)
+  ab:SetScript("OnMouseUp", function() local k, id = GetCursorInfo(); if k == "item" then ClearCursor(); addItem(id) end end)
+  local armed = 0
+  ab:HookScript("OnEditFocusGained", function() armed = GetTime() + 30 end)
+  local function grab(link) if type(link) == "string" and link:find("item:") and (ab:HasFocus() or GetTime() < armed) then ab:SetText(link); submit(); armed = 0 end end
+  if ChatEdit_InsertLink then hooksecurefunc("ChatEdit_InsertLink", grab) end
+  if ChatFrameUtil and ChatFrameUtil.InsertLink then hooksecurefunc(ChatFrameUtil, "InsertLink", grab) end
+  -- casilla grande donde soltar
+  local drop = CreateFrame("Button", nil, top); drop:SetSize(36, 36); drop:SetPoint("LEFT", ab, "RIGHT", 10, -6)
+  UI.Solid(drop, "BACKGROUND", C.panel, 1):SetAllPoints(); UI.Border(drop, C.accent)
+  local dt = UI.Text(drop, 18, true, C.accent); dt:SetPoint("CENTER"); dt:SetText("+")
+  drop:SetScript("OnReceiveDrag", function() local k, id = GetCursorInfo(); if k == "item" then ClearCursor(); addItem(id) end end)
+  drop:SetScript("OnClick", function() local k, id = GetCursorInfo(); if k == "item" then ClearCursor(); addItem(id) end end)
+  drop:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText("Suelta aquí un consumible", 1, 1, 1); GameTooltip:Show() end)
+  drop:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  -- opciones
+  win.onBtn = UI.Button(top, "Activado", 86, 20, 10); win.onBtn:SetPoint("TOPRIGHT", -10, -8)
+  win.onBtn:SetScript("OnClick", function() DB.enabled = DB.enabled == false; layout(); refreshWin() end)
+  win.lockBtn = UI.Button(top, "Barra bloqueada", 130, 20, 10); win.lockBtn:SetPoint("TOPRIGHT", win.onBtn, "BOTTOMRIGHT", 0, -6)
+  win.lockBtn:SetScript("OnClick", function() if InCombatLockdown() then return end DB.locked = not DB.locked or nil; layout(); refreshWin() end)
+  win.whereBtn = UI.Button(top, "Cuándo: En banda", 150, 20, 10); win.whereBtn:SetPoint("RIGHT", win.lockBtn, "LEFT", -6, 0)
+  win.whereBtn:SetScript("OnClick", function() local nx = {raid = "party", party = "always", always = "raid"}; DB.where = nx[DB.where or "raid"]; layout(); refreshWin() end)
+  -- cabecera de columnas
+  local hd = CreateFrame("Frame", nil, win.body); hd:SetPoint("TOPLEFT", 0, -62); hd:SetPoint("TOPRIGHT", 0, -62); hd:SetHeight(18)
+  local function col(t, x) local f = UI.Text(hd, 10, true, C.dim); f:SetPoint("LEFT", x, 0); f:SetText(t) end
+  col("CONSUMIBLE", 46); col("TEXTO DEBAJO", 238); col("EFECTO A BUSCAR", 340)
+  win.list = UI.Scroll(win.body); win.list:SetPoint("TOPLEFT", 0, -82); win.list:SetPoint("BOTTOMRIGHT", 0, 24)
+  win.empty = UI.Text(win.body, 12, false, C.dim); win.empty:SetPoint("TOP", 0, -120); win.empty:SetWidth(440)
+  win.empty:SetText("Arrastra aquí tus consumibles de banda: frascos, elixires, comida, aceites… Fuera de combate en banda te saldrán los que te falten.")
+  win.foot = UI.Footer(win, 24)
+  win.foot.text:SetText("«Efecto a buscar»: el nombre del buff si no coincide con el del objeto (para la comida ya busco «Well Fed»)")
+  win:SetScript("OnShow", refreshWin)
+end
+
+local function toggle()
+  if not win then buildWin() end
+  if win:IsShown() then win:Hide() else win:Show() end
+end
+RT.Buffs = {toggle = toggle}
+SLASH_RAJNEEBUFFS1 = "/recordatorios"
+SlashCmdList.RAJNEEBUFFS = toggle
+
+local ev = CreateFrame("Frame")
+for _, e in ipairs({"PLAYER_LOGIN", "PLAYER_REGEN_ENABLED", "UNIT_AURA", "BAG_UPDATE_DELAYED", "GROUP_ROSTER_UPDATE", "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD", "GET_ITEM_INFO_RECEIVED"}) do pcall(ev.RegisterEvent, ev, e) end
+local pend
+ev:SetScript("OnEvent", function(_, e, unit)
+  if e == "PLAYER_LOGIN" then if not bar then buildBar() end end
+  if e == "UNIT_AURA" and unit ~= "player" then return end
+  if not pend then
+    pend = true
+    C_Timer.After(0.3, function() pend = false; if bar then pcall(layout) end; if win and win:IsShown() then pcall(refreshWin) end end)
+  end
+end)
+
+RajneeCharDB = RajneeCharDB or {}
+RajneeCharDB.buffs = RajneeCharDB.buffs or {}
+DB = RajneeCharDB.buffs
+DB.list = DB.list or {}
+if IsLoggedIn and IsLoggedIn() and not bar then buildBar() end
+end)

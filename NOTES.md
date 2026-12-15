@@ -1,1 +1,1 @@
-- Despensa: dos columnas, «Mochila» y «Banco», con lo que tienes en cada sitio.
+- Nuevo módulo Recordatorios (/recordatorios): lista de consumibles; fuera de combate en banda aparece una barra con los que no llevas puestos, clic para usarlos, en gris si no te quedan y con lo que hacen debajo («+400 HP»).
