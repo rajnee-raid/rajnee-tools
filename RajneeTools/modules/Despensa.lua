@@ -53,6 +53,7 @@ local ITEMS = {
   {"SAF-T Clever Dynamite", 260814, "dmg", "340–460 daño", {dmg = 400}, nil, "Ingeniería"},
   {"Scroll of Greater Cryoblast", 277499, "dmg", "448–568 daño", {dmg = 508}},
   {"Stratholme Holy Water", 13180, "dmg", "438–562 a no-muertos", {dmg = 500}, nil, "Solo no-muertos"},
+  {"Major Healing Potion", 13446, "none", "1050–1750 vida", {}},
   {"Elixir of the Phalanx", 250329, "none", "+500 armadura", {}},
   {"Elixir of Greater Fortitude", 250335, "none", "+400 vida", {}},
   {"Scroll of Protection IV", 10305, "none", "+240 armadura", {}},

@@ -107,6 +107,36 @@ function UI.Button(parent, label, w, h, size)
 end
 
 -- Grupo de botones excluyentes (pestañas pequeñas)
+-- Deslizador: barra con un tirador que se arrastra (o clic en la barra, o rueda del ratón).
+-- onChange(v) mientras se mueve; onDone(v) al soltar. fmt(v) para el texto de la derecha.
+function UI.Slider(parent, w, minV, maxV, step, value, onChange, onDone, fmt)
+  local s = CreateFrame("Slider", nil, parent)
+  s:SetOrientation("HORIZONTAL"); s:SetSize(w, 18)
+  s:EnableMouse(true); s:EnableMouseWheel(true)
+  s:SetHitRectInsets(-4, -4, -6, -6)
+  local track = s:CreateTexture(nil, "BACKGROUND"); track:SetHeight(6); track:SetPoint("LEFT"); track:SetPoint("RIGHT"); track:SetColorTexture(0.25, 0.21, 0.18, 1)
+  s.fill = s:CreateTexture(nil, "BORDER"); s.fill:SetHeight(6); s.fill:SetPoint("LEFT"); s.fill:SetColorTexture(C.accent[1] * 0.7, C.accent[2] * 0.7, C.accent[3] * 0.7, 1)
+  local th = s:CreateTexture(nil, "OVERLAY"); th:SetSize(12, 18); th:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 1)
+  s:SetThumbTexture(th)
+  s:SetMinMaxValues(minV, maxV); s:SetValueStep(step); if s.SetObeyStepOnDrag then s:SetObeyStepOnDrag(true) end
+  s.label = UI.Text(parent, 11, true); s.label:SetPoint("LEFT", s, "RIGHT", 10, 0)
+  s.lo, s.hi = minV, maxV
+  local function paint(v)
+    local lo, hi = s.lo, s.hi
+    s.fill:SetWidth(math.max(1, (w) * ((v - lo) / math.max(0.0001, hi - lo))))
+    s.label:SetText(fmt and fmt(v) or tostring(v))
+  end
+  s:SetScript("OnValueChanged", function(self, v) v = math.floor(v / step + 0.5) * step; paint(v); if onChange then onChange(v) end end)
+  s:SetScript("OnMouseUp", function(self) if onDone and self:GetValue() then onDone(math.floor(self:GetValue() / step + 0.5) * step) end end)
+  s:SetScript("OnMouseWheel", function(self, d)
+    local v = math.max(self.lo, math.min(self.hi, (self:GetValue() or self.lo) + d * step))
+    self:SetValue(v); if onDone then onDone(v) end
+  end)
+  s:SetValue(value); paint(value)
+  function s:SetRange(lo, hi, v) self.lo, self.hi = lo, hi; self:SetMinMaxValues(lo, hi); if v then self:SetValue(v) end; paint(v or self:GetValue() or lo) end
+  return s
+end
+
 function UI.Segment(parent, options, get, set, w, h)
   local f = CreateFrame("Frame", nil, parent)
   f.btns = {}

@@ -19,6 +19,24 @@ local function count(id)
   return f and (f(id) or 0) or 0
 end
 
+-- texto corto de lo que hace, sacado de su «Use:»
+local SHORT = {
+  {"maximum health", "HP"}, {"health", "HP"}, {"maximum mana", "Mana"}, {"mana every 5", "MP5"}, {"mana per 5", "MP5"},
+  {"spell damage", "SP"}, {"damage and healing done by magical spells", "SP"}, {"magical spells", "SP"}, {"fire spell", "Fire SP"},
+  {"frost spell", "Frost SP"}, {"arcane", "Arcane SP"}, {"intellect", "Int"}, {"spirit", "Spi"}, {"stamina", "Sta"},
+  {"agility", "Agi"}, {"strength", "Str"}, {"attack power", "AP"}, {"armor", "Armor"}, {"critical", "Crit"}, {"resistance", "Res"},
+}
+local function useText(id)
+  local lines = {}
+  if C_TooltipInfo and C_TooltipInfo.GetItemByID then
+    local ok, d = pcall(C_TooltipInfo.GetItemByID, id)
+    if ok and d and d.lines then for _, l in ipairs(d.lines) do if l.leftText then lines[#lines + 1] = l.leftText end end end
+  end
+  for _, t in ipairs(lines) do
+    local u = t:match("^Use: (.+)")
+    if u then return u end
+  end
+end
 -- un recordatorio puede valer con varios objetos (Lobster Stew o Baked Salmon)
 local function ids(e) local t = {e.id}; for _, a in ipairs(e.alts or {}) do t[#t + 1] = a end; return t end
 local function total(e) local n = 0; for _, id in ipairs(ids(e)) do n = n + count(id) end; return n end
@@ -38,8 +56,23 @@ local function buffText(i)
 end
 
 local autoLabel
+-- aceites y piedras: van al arma, no son un buff
+local weaponCache = {}
+local function isWeapon(e)
+  if weaponCache[e.id] ~= nil then return weaponCache[e.id] end
+  local u = useText(e.id)
+  if not u then return false end
+  local v = u:lower():find("weapon", 1, true) and true or false
+  weaponCache[e.id] = v
+  return v
+end
 -- ¿llevo puesto el efecto?
 local function hasAura(e)
+  if isWeapon(e) then
+    -- con cualquier aceite o piedra en el arma me vale
+    local mh = GetWeaponEnchantInfo and GetWeaponEnchantInfo()
+    return mh and true or false
+  end
   local want, text = {}, {}
   local custom = e.aura and e.aura ~= "" and e.aura:lower()
   if custom then want[custom] = true; text[#text + 1] = custom end
@@ -76,24 +109,6 @@ local function hasAura(e)
   return false
 end
 
--- texto corto de lo que hace, sacado de su «Use:»
-local SHORT = {
-  {"maximum health", "HP"}, {"health", "HP"}, {"maximum mana", "Mana"}, {"mana every 5", "MP5"}, {"mana per 5", "MP5"},
-  {"spell damage", "SP"}, {"damage and healing done by magical spells", "SP"}, {"magical spells", "SP"}, {"fire spell", "Fire SP"},
-  {"frost spell", "Frost SP"}, {"arcane", "Arcane SP"}, {"intellect", "Int"}, {"spirit", "Spi"}, {"stamina", "Sta"},
-  {"agility", "Agi"}, {"strength", "Str"}, {"attack power", "AP"}, {"armor", "Armor"}, {"critical", "Crit"}, {"resistance", "Res"},
-}
-local function useText(id)
-  local lines = {}
-  if C_TooltipInfo and C_TooltipInfo.GetItemByID then
-    local ok, d = pcall(C_TooltipInfo.GetItemByID, id)
-    if ok and d and d.lines then for _, l in ipairs(d.lines) do if l.leftText then lines[#lines + 1] = l.leftText end end end
-  end
-  for _, t in ipairs(lines) do
-    local u = t:match("^Use: (.+)")
-    if u then return u end
-  end
-end
 function autoLabel(id)
   local u = useText(id)
   if not u then return "" end
@@ -134,7 +149,7 @@ local function layout()
         b.bg = UI.Solid(b, "BACKGROUND", {0, 0, 0}, 1); b.bg:SetAllPoints()
         b.ic = b:CreateTexture(nil, "ARTWORK"); b.ic:SetPoint("TOPLEFT", 1, -1); b.ic:SetPoint("BOTTOMRIGHT", -1, 1); b.ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
         b.n = UI.Text(b, 11, true, {1, 1, 1}, "OVERLAY"); b.n:SetPoint("BOTTOMRIGHT", -2, 2)
-        b.t = UI.Text(b, 11, true, {1, 0.82, 0.3}); b.t:SetPoint("TOP", b, "BOTTOM", 0, -3); b.t:SetWidth(SIZE + 30); b.t:SetJustifyH("CENTER")
+        b.t = UI.Text(b, 11, true, {1, 0.82, 0.3}); b.t:SetPoint("TOP", b, "BOTTOM", 0, -3); b.t:SetWidth(SIZE + 40); b.t:SetJustifyH("CENTER")
         local hl = b:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 1, 1, 0.15)
         b:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); pcall(GameTooltip.SetItemByID, GameTooltip, self.id); GameTooltip:Show() end)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -144,6 +159,7 @@ local function layout()
       b.id = use
       b:SetAttribute("type", "item")
       b:SetAttribute("item", "item:" .. use)
+      b:SetAttribute("target-slot", isWeapon(e) and 16 or nil) -- aceites: directamente al arma
       local ok, _, _, _, _, icon = pcall(GIII, use)
       b.ic:SetTexture(ok and icon or "Interface\\Icons\\INV_Misc_QuestionMark")
       local c = total(e)
@@ -151,12 +167,13 @@ local function layout()
       b.n:SetText(c > 0 and c or "")
       b.t:SetText((e.label and e.label ~= "") and e.label or autoLabel(e.id))
       b.t:SetTextColor(c == 0 and 0.5 or 1, c == 0 and 0.5 or 0.82, c == 0 and 0.5 or 0.3)
-      b:ClearAllPoints(); b:SetPoint("LEFT", bar, "LEFT", 8 + (n - 1) * (SIZE + 30), 0)
+      b:ClearAllPoints(); b:SetPoint("LEFT", bar, "LEFT", 8 + (n - 1) * (SIZE + (DB.gap or 30)), 0)
       b:Show()
     end
   end
   for j = n + 1, #buttons do buttons[j]:Hide() end
-  bar:SetWidth(math.max(120, 16 + n * (SIZE + 30) - 30 + SIZE / 2))
+  local gap = DB.gap or 30
+  bar:SetWidth(math.max(120, 16 + n * (SIZE + gap) - gap + SIZE / 2))
   bar.label:SetShown(not DB.locked)
   bar.drag:SetShown(not DB.locked)
   if n == 0 and DB.locked then bar:SetAlpha(0) else bar:SetAlpha(1) end
@@ -212,10 +229,13 @@ refreshWin = function()
       r.st = r:CreateTexture(nil, "ARTWORK"); r.st:SetSize(12, 12); r.st:SetPoint("LEFT", 34, 0)
       r.name = UI.Text(r, 11, true); r.name:SetPoint("LEFT", 52, 0); r.name:SetWidth(150); r.name:SetJustifyH("LEFT"); r.name:SetWordWrap(false)
       r.cnt = UI.Text(r, 11, true, C.dim); r.cnt:SetPoint("LEFT", 206, 0); r.cnt:SetWidth(26); r.cnt:SetJustifyH("RIGHT")
-      r.lab = CreateFrame("EditBox", nil, r, "InputBoxTemplate"); r.lab:SetSize(84, 18); r.lab:SetPoint("LEFT", 246, 0); r.lab:SetAutoFocus(false)
-      r.aura = CreateFrame("EditBox", nil, r, "InputBoxTemplate"); r.aura:SetSize(100, 18); r.aura:SetPoint("LEFT", r.lab, "RIGHT", 10, 0); r.aura:SetAutoFocus(false)
+      r.lab = CreateFrame("EditBox", nil, r, "InputBoxTemplate"); r.lab:SetSize(70, 18); r.lab:SetPoint("LEFT", 246, 0); r.lab:SetAutoFocus(false)
+      r.aura = CreateFrame("EditBox", nil, r, "InputBoxTemplate"); r.aura:SetSize(80, 18); r.aura:SetPoint("LEFT", r.lab, "RIGHT", 10, 0); r.aura:SetAutoFocus(false)
       r.del = UI.Button(r, "Quitar", 48, 18, 9); r.del:SetPoint("RIGHT", -8, 0)
       r.alt = UI.Button(r, "+ otro", 48, 18, 9); r.alt:SetPoint("RIGHT", r.del, "LEFT", -4, 0)
+      local function arrow(tex) local a = CreateFrame("Button", nil, r); a:SetSize(18, 18); a:SetNormalTexture(tex .. "-Up"); a:SetPushedTexture(tex .. "-Down"); a:SetHighlightTexture(tex .. "-Highlight", "ADD"); return a end
+      r.up = arrow("Interface\\ChatFrame\\UI-ChatIcon-ScrollUp"); r.up:SetPoint("RIGHT", r.alt, "LEFT", -6, 0)
+      r.down = arrow("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown"); r.down:SetPoint("RIGHT", r.up, "LEFT", -2, 0)
       r.alt:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText("Otro objeto que vale igual", 1, 1, 1); GameTooltip:AddLine("Coge con el ratón un consumible que haga lo mismo (por ejemplo Baked Salmon si ya tienes Lobster Stew) y haz clic aquí o suéltalo encima. Clic derecho: quitar las alternativas.", 0.8, 0.8, 0.8, true); GameTooltip:Show() end)
       r.alt:SetScript("OnLeave", function() GameTooltip:Hide() end)
       r.alt:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -255,6 +275,14 @@ refreshWin = function()
     r.labPh:SetText(autoLabel(e.id)); r.labPh:SetShown((e.label or "") == "" and not r.lab:HasFocus())
     local sn = itemSpell(e.id)
     r.auraPh:SetText((sn and sn:find("^Food")) and ("Well Fed o «" .. (autoLabel(e.id):match("%d+") or "?") .. "»") or sn or "efecto"); r.auraPh:SetShown((e.aura or "") == "" and not r.aura:HasFocus())
+    local function move(d)
+      local j = i + d
+      if j < 1 or j > #DB.list then return end
+      DB.list[i], DB.list[j] = DB.list[j], DB.list[i]
+      layout(); refreshWin()
+    end
+    r.up:SetScript("OnClick", function() move(-1) end); r.up:SetEnabled(i > 1)
+    r.down:SetScript("OnClick", function() move(1) end); r.down:SetEnabled(i < #DB.list)
     r.del:SetScript("OnClick", function() for k, v in ipairs(DB.list) do if v == e then table.remove(DB.list, k) break end end; layout(); refreshWin() end)
     r:Show()
     y = y + 27
@@ -305,11 +333,14 @@ local function buildWin()
   win.lockBtn = UI.Button(top, "Barra bloqueada", 130, 20, 10); win.lockBtn:SetPoint("TOPRIGHT", win.onBtn, "BOTTOMRIGHT", 0, -6)
   win.lockBtn:SetScript("OnClick", function() if InCombatLockdown() then return end DB.locked = not DB.locked or nil; layout(); refreshWin() end)
   win.whereBtn = UI.Button(top, "Cuándo: En banda", 160, 20, 10); win.whereBtn:SetPoint("TOPLEFT", 14, -34)
+  local gl = UI.Text(top, 11, false, C.dim); gl:SetPoint("LEFT", win.whereBtn, "RIGHT", 14, 0); gl:SetText("Separación")
+  win.gap = UI.Slider(top, 100, 0, 80, 2, DB.gap or 30, function(v) DB.gap = v; layout() end, nil, function(v) return v .. " px" end)
+  win.gap:SetPoint("LEFT", gl, "RIGHT", 8, 0)
   win.whereBtn:SetScript("OnClick", function() local nx = {raid = "party", party = "always", always = "raid"}; DB.where = nx[DB.where or "raid"]; layout(); refreshWin() end)
   -- cabecera de columnas
   local hd = CreateFrame("Frame", nil, win.body); hd:SetPoint("TOPLEFT", 0, -62); hd:SetPoint("TOPRIGHT", 0, -62); hd:SetHeight(18)
   local function col(t, x) local f = UI.Text(hd, 10, true, C.dim); f:SetPoint("LEFT", x, 0); f:SetText(t) end
-  col("CONSUMIBLE", 52); col("QUEDAN", 196); col("TEXTO DEBAJO", 248); col("EFECTO A BUSCAR", 342)
+  col("CONSUMIBLE", 52); col("QUEDAN", 196); col("TEXTO", 248); col("EFECTO", 328); col("ORDEN", 420)
   win.list = UI.Scroll(win.body); win.list:SetPoint("TOPLEFT", 0, -82); win.list:SetPoint("BOTTOMRIGHT", 0, 24)
   win.empty = UI.Text(win.body, 12, false, C.dim); win.empty:SetPoint("TOP", 0, -120); win.empty:SetWidth(440)
   win.empty:SetText("Arrastra aquí tus consumibles de banda: frascos, elixires, comida, aceites… Fuera de combate en banda te saldrán los que te falten.")

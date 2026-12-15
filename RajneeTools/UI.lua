@@ -345,26 +345,17 @@ local function build()
   local rl = flatButton(foot, "Recargar interfaz", 170, 30); rl:SetPoint("LEFT", 20, 0); rl:SetScript("OnClick", ReloadUI)
   local cl = flatButton(foot, "Cerrar", 150, 30); cl:SetPoint("RIGHT", -20, 0); cl:SetScript("OnClick", function() menu:Hide() end)
   local x = CreateFrame("Button", nil, menu, "UIPanelCloseButton"); x:SetPoint("TOPRIGHT", -2, -2)
-  -- tamaño: botones − y + (y Ctrl + rueda del ratón sobre el menú)
-  local szl = font(foot, "GameFontHighlight"); szl:SetWidth(120); szl:SetJustifyH("CENTER")
-  local minus = flatButton(foot, "−", 34, 30); local plus = flatButton(foot, "+", 34, 30)
-  szl:SetPoint("CENTER", -40, 0)
-  minus:SetPoint("RIGHT", szl, "LEFT", -6, 0); plus:SetPoint("LEFT", szl, "RIGHT", 6, 0)
-  minus.text:SetText("-")
-  local function label() szl:SetText(("Tamaño %d%%"):format(math.floor((RT.uiScale or 1) * 100 + 0.5))) end
-  local function step(d) RT:SetUIScale(math.floor(((RT.uiScale or 1) + d) * 20 + 0.5) / 20); label() end
-  minus:SetScript("OnClick", function() step(-0.05) end)
-  plus:SetScript("OnClick", function() step(0.05) end)
-  local big = flatButton(foot, "Máximo", 90, 30); big:SetPoint("LEFT", plus, "RIGHT", 12, 0)
-  big:SetScript("OnClick", function() RT:SetUIScale(maxScale()); label() end)
-  big:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText("Lo más grande que cabe en tu pantalla", 1, 1, 1); GameTooltip:Show() end)
-  big:HookScript("OnLeave", function() GameTooltip:Hide() end)
-  local norm = flatButton(foot, "100%", 70, 30); norm:SetPoint("LEFT", big, "RIGHT", 6, 0)
-  norm:SetScript("OnClick", function() RT:SetUIScale(1); label() end)
+  -- tamaño: deslizador (se aplica al soltar) y Ctrl + rueda del ratón sobre el menú
+  local szt = font(foot, "GameFontHighlight"); szt:SetText("Tamaño")
+  local sz = RT.UI.Slider(foot, 220, 0.5, maxScale(), 0.05, RT.uiScale or 1, nil,
+    function(v) RT:SetUIScale(v) end,
+    function(v) return math.floor(v * 100 + 0.5) .. "%" end)
+  sz:SetPoint("CENTER", 0, 0)
+  szt:SetPoint("RIGHT", sz, "LEFT", -12, 0)
+  menu.sizeSlider = sz
   menu:EnableMouseWheel(true)
-  menu:SetScript("OnMouseWheel", function(_, delta) if IsControlKeyDown() then step(delta * 0.05) end end)
-  menu:HookScript("OnShow", label)
-  label()
+  menu:SetScript("OnMouseWheel", function(_, delta) if IsControlKeyDown() then RT:SetUIScale((RT.uiScale or 1) + delta * 0.05); sz:SetRange(0.5, maxScale(), RT.uiScale) end end)
+  menu:HookScript("OnShow", function() sz:SetRange(0.5, maxScale(), RT.uiScale or 1) end)
   RT:Select("home")
   menu:Hide() -- se crea oculto; ToggleMenu lo abre
 end
