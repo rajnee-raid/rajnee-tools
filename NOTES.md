@@ -1,1 +1,1 @@
-- Despensa: calavera verde junto a los consumibles cuyo efecto sigue al morir (frascos, aceites…) y roja en los que se pierden (elixires, comida…); se lee del propio objeto.
+- Despensa: la calavera va delante del nombre, para verla aunque el nombre sea largo.

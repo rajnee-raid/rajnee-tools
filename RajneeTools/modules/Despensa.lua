@@ -316,7 +316,7 @@ refreshInner = function()
           if e.id and GII then local ok2, _, _, qq = pcall(GII, e.id); if ok2 then q = qq end end
           local qc = UI.Q[q or 1] or UI.Q[1]
           local pv = sec.key == "buff" and persists(e.id)
-          r.name:SetText(e.it[1] .. (pv == true and ("  " .. SKULL_OK) or pv == false and ("  " .. SKULL_NO) or "")); r.name:SetTextColor(qc[1], qc[2], qc[3])
+          r.name:SetText((pv == true and (SKULL_OK .. " ") or pv == false and (SKULL_NO .. " ") or "") .. e.it[1]); r.name:SetTextColor(qc[1], qc[2], qc[3])
           r.alts = e.alts
           r.eff:SetText(e.it[4] .. (e.alts and #e.alts > 0 and ("  ·  el más barato de " .. (#e.alts + 1)) or (e.it[7] and ("  ·  " .. e.it[7]) or "")))
           r.price:SetText(UI.Money(e.p, 12) or "|cff6f665csin precio|r")
