@@ -140,7 +140,7 @@ end
 -------------------------------------------------------------------------------
 local frame, scroll, content, rows, collapsed = nil, nil, nil, {}, {}
 local ROWH, HEADH = 36, 26
-local WIDTH = 540
+local WIDTH = 470
 local tab, paintTab
 local GREEN = {0.35, 0.85, 0.45}
 
@@ -166,16 +166,28 @@ local function getRow(i)
   r.hl = r:CreateTexture(nil, "HIGHLIGHT"); r.hl:SetAllPoints(); r.hl:SetColorTexture(1, 1, 1, 0.05)
   r.stripe = UI.Solid(r, "ARTWORK", GREEN, 1); r.stripe:SetPoint("TOPLEFT"); r.stripe:SetPoint("BOTTOMLEFT"); r.stripe:SetWidth(3)
   r.icon = UI.Icon(r, 30); r.icon:SetPoint("LEFT", 10, 0)
-  r.name = UI.Text(r, 13, true); r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 9, -1); r.name:SetPoint("RIGHT", r, "RIGHT", -230, 0); r.name:SetWordWrap(false)
-  r.eff = UI.Text(r, 11, false, C.dim); r.eff:SetPoint("BOTTOMLEFT", r.icon, "BOTTOMRIGHT", 9, 1); r.eff:SetPoint("RIGHT", r, "RIGHT", -230, 0); r.eff:SetWordWrap(false)
+  -- cantidad a comprar (modo lista de la compra)
+  r.qty = CreateFrame("EditBox", nil, r, "InputBoxTemplate"); r.qty:SetSize(34, 20); r.qty:SetPoint("LEFT", 14, 0)
+  r.qty:SetAutoFocus(false); r.qty:SetNumeric(true); r.qty:SetMaxLetters(4); r.qty:SetJustifyH("CENTER"); r.qty:Hide()
+  r.qty:SetScript("OnTextChanged", function(self, user)
+    local row = self:GetParent()
+    if not (user and row.id) then return end
+    local n = tonumber(self:GetText())
+    DB.cart[row.id] = (n and n > 0) and n or nil
+    if frame and frame.updateCart then frame.updateCart() end
+  end)
+  r.qty:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+  r.qty:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+  r.name = UI.Text(r, 13, true); r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 9, -1); r.name:SetPoint("RIGHT", r, "RIGHT", -196, 0); r.name:SetWordWrap(false)
+  r.eff = UI.Text(r, 11, false, C.dim); r.eff:SetPoint("BOTTOMLEFT", r.icon, "BOTTOMRIGHT", 9, 1); r.eff:SetPoint("RIGHT", r, "RIGHT", -196, 0); r.eff:SetWordWrap(false)
   -- pastilla de "tienes"
-  r.pill = CreateFrame("Frame", nil, r); r.pill:SetSize(46, 20); r.pill:SetPoint("RIGHT", -176, 0)
+  r.pill = CreateFrame("Frame", nil, r); r.pill:SetSize(40, 20); r.pill:SetPoint("RIGHT", -146, 0)
   r.pill.bg = UI.Solid(r.pill, "BACKGROUND", GREEN, 0.18); r.pill.bg:SetAllPoints()
   UI.Border(r.pill, GREEN, 0.7)
   r.have = UI.Text(r.pill, 12, true, GREEN); r.have:SetPoint("CENTER"); r.have:SetJustifyH("CENTER")
   r.none = UI.Text(r, 12, false, {0.4, 0.37, 0.33}); r.none:SetPoint("CENTER", r.pill, "CENTER"); r.none:SetText("—")
-  r.price = UI.Text(r, 12, false); r.price:SetPoint("RIGHT", -72, 0); r.price:SetJustifyH("RIGHT")
-  r.metric = UI.Text(r, 13, true, C.gold); r.metric:SetPoint("RIGHT", -14, 0); r.metric:SetJustifyH("RIGHT")
+  r.price = UI.Text(r, 12, false); r.price:SetPoint("RIGHT", -60, 0); r.price:SetJustifyH("RIGHT")
+  r.metric = UI.Text(r, 13, true, C.gold); r.metric:SetPoint("RIGHT", -10, 0); r.metric:SetJustifyH("RIGHT")
   -- cabecera de sección
   r.chev = UI.Text(r, 12, true, C.accent); r.chev:SetPoint("LEFT", 10, 0)
   r.head = UI.Text(r, 11, true, C.accent); r.head:SetPoint("LEFT", 26, 0)
@@ -194,6 +206,8 @@ local function getRow(i)
 end
 
 local function asHeader(r, on)
+  r.qty:SetShown(not on and DB.shopping and true or false)
+  r.icon:ClearAllPoints(); r.icon:SetPoint("LEFT", (DB.shopping and not on) and 54 or 10, 0)
   r.icon:SetShown(not on); r.name:SetShown(not on); r.eff:SetShown(not on); r.price:SetShown(not on); r.metric:SetShown(not on)
   r.pill:SetShown(false); r.none:SetShown(false); r.stripe:SetShown(false)
   r.chev:SetShown(on); r.head:SetShown(on); r.unit:SetShown(on); r.hline:SetShown(on)
@@ -239,6 +253,7 @@ refreshInner = function()
           local r = getRow(i)
           r.item, r.id, r.p, r.section, r.bags, r.all = e.it, e.id, e.p, nil, e.bags, e.all
           asHeader(r, false)
+          if DB.shopping and not r.qty:HasFocus() then r.qty:SetText(DB.cart[e.id] and tostring(DB.cart[e.id]) or "") end
           r:ClearAllPoints(); r:SetPoint("TOPLEFT", 0, -y); r:SetPoint("RIGHT", content, "RIGHT", 0, 0)
           r.icon:SetIcon(itemicon(e.id))
           local q
@@ -271,10 +286,53 @@ refreshInner = function()
   frame.foot.text:SetText(src and ("Precios de " .. src .. " (último escaneo)  ·  tienes " .. nHave .. " de " .. #ITEMS .. " consumibles  ·  «b» = solo en el banco")
     or "|cffff6060No encuentro Auctionator ni TSM: sin ellos no hay precios.|r")
   if frame.haveBtn then frame.haveBtn:SetActive(DB.onlyHave) end
+  if frame.shopBtn then frame.shopBtn:SetActive(DB.shopping and true or false) end
+  frame.cartBar:SetShown(DB.shopping and true or false)
+  scroll:ClearAllPoints(); scroll:SetPoint("TOPLEFT", 0, -28); scroll:SetPoint("BOTTOMRIGHT", 0, DB.shopping and 58 or 24)
+  frame.updateCart()
+end
+
+-- lista de la compra: total y lista de Auctionator con cantidades
+local function cartItems()
+  local out = {}
+  for _, it in ipairs(ITEMS) do
+    local ok, p, id = pcall(price, it)
+    id = ok and id or it[2]
+    local n = id and DB.cart[id]
+    if n then out[#out + 1] = {it = it, id = id, n = n, p = ok and p or nil} end
+  end
+  return out
+end
+local function updateCart()
+  if not frame then return end
+  local total, units, noPrice = 0, 0, 0
+  for _, c in ipairs(cartItems()) do
+    units = units + c.n
+    if c.p then total = total + c.p * c.n else noPrice = noPrice + 1 end
+  end
+  frame.cartTotal:SetText(units == 0 and "|cff8a8075Escribe cuántos quieres de cada uno|r"
+    or (("%d objetos  ·  %s"):format(units, UI.Money(total, 13)) .. (noPrice > 0 and ("  |cffe0a070(" .. noPrice .. " sin precio)|r") or "")))
+end
+local function makeList()
+  local A = Auctionator and Auctionator.API and Auctionator.API.v1
+  if not (A and A.CreateShoppingList) then RT:Print("necesito Auctionator para crear la lista."); return end
+  local terms = {}
+  for _, c in ipairs(cartItems()) do
+    local name = iteminfo(c.id) or c.it[1]
+    local term
+    if A.ConvertToSearchString then
+      local ok, t = pcall(A.ConvertToSearchString, "RajneeTools", {searchString = name, isExact = true, quantity = c.n})
+      if ok then term = t end
+    end
+    terms[#terms + 1] = term or ('"' .. name .. '"')
+  end
+  if #terms == 0 then RT:Print("la lista está vacía."); return end
+  local ok, err = pcall(A.CreateShoppingList, "RajneeTools", "Rajnee · Despensa", terms)
+  RT:Print(ok and "lista «Rajnee · Despensa» creada en Auctionator: ábrela en la pestaña Shopping de la subasta y compra con las cantidades." or ("no he podido crear la lista: " .. tostring(err)))
 end
 
 local function build()
-  frame = UI.Window("DespensaFrame", WIDTH, 560, {title = "Despensa", sub = "Consumibles de mago · precio y rendimiento por oro", icon = "Interface\\Icons\\INV_Potion_41", db = DB})
+  frame = UI.Window("DespensaFrame", WIDTH, 560, {title = "Despensa", sub = "Precio y rendimiento por oro", icon = "Interface\\Icons\\INV_Potion_41", db = DB})
   -- spec
   local seg = UI.Segment(frame.header, {{"frost", "Escarcha"}, {"arcane", "Arcano"}, {"fire", "Fuego"}},
     function() return DB.spec or "frost" end, function(v) DB.spec = v; Despensa_Refresh() end, 66, 20)
@@ -285,8 +343,22 @@ local function build()
   local hv = UI.Button(cols, "Solo lo que tengo", 116, 18, 10); hv:SetPoint("LEFT", 10, 0)
   hv:SetScript("OnClick", function() DB.onlyHave = not DB.onlyHave; Despensa_Refresh() end)
   frame.haveBtn = hv
+  local sb = UI.Button(cols, "Lista de la compra", 120, 18, 10); sb:SetPoint("LEFT", hv, "RIGHT", 6, 0)
+  sb:SetScript("OnClick", function() DB.shopping = not DB.shopping or nil; Despensa_Refresh() end)
+  frame.shopBtn = sb
+  -- barra de la compra
+  local cb = CreateFrame("Frame", nil, frame.body); cb:SetPoint("BOTTOMLEFT", 0, 24); cb:SetPoint("BOTTOMRIGHT", 0, 24); cb:SetHeight(34)
+  UI.Solid(cb, "BACKGROUND", C.panel, 0.9):SetAllPoints()
+  frame.cartTotal = UI.Text(cb, 13, true); frame.cartTotal:SetPoint("LEFT", 12, 0)
+  local mk = UI.Button(cb, "Crear lista", 90, 22, 10); mk:SetPoint("RIGHT", -8, 0); mk:SetScript("OnClick", makeList)
+  mk:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText("Lista en Auctionator", 1, 1, 1); GameTooltip:AddLine("Crea «Rajnee · Despensa» en la pestaña Shopping con cada objeto y su cantidad.", 0.8, 0.8, 0.8, true); GameTooltip:Show() end)
+  mk:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  local clr = UI.Button(cb, "Vaciar", 60, 22, 10); clr:SetPoint("RIGHT", mk, "LEFT", -6, 0)
+  clr:SetScript("OnClick", function() wipe(DB.cart); Despensa_Refresh() end)
+  frame.cartBar = cb
+  frame.updateCart = updateCart
   local function col(txt, x, j) local t = UI.Text(cols, 10, true, C.dim); t:SetPoint(j or "RIGHT", cols, "RIGHT", x, 0); t:SetText(txt); t:SetJustifyH("RIGHT"); return t end
-  col("TIENES", -183); col("PRECIO", -72); col("RINDE", -14)
+  col("TIENES", -150); col("PRECIO", -60); col("RINDE", -10)
   frame.foot = UI.Footer(frame, 24)
   scroll = UI.Scroll(frame.body)
   scroll:SetPoint("TOPLEFT", 0, -28); scroll:SetPoint("BOTTOMRIGHT", 0, 24)
@@ -398,6 +470,6 @@ SlashCmdList.DESPENSA = function(msg)
   paintTab()
 end
 
-DespensaDB = DespensaDB or {}; DB = DespensaDB; DB.ids = DB.ids or {}
+DespensaDB = DespensaDB or {}; DB = DespensaDB; DB.ids = DB.ids or {}; DB.cart = DB.cart or {}
 for _, it in ipairs(ITEMS) do if it[2] then request(it[2]) end end
 end)

@@ -1,1 +1,1 @@
-- Armory: el golpe que da el juego (talentos) se suma a Spell Hit y a Total Spell Hit; arreglado el campo «Golpe a mano», que no se guardaba.
+- Despensa: ventana más estrecha; botón «Lista de la compra» que pone una casilla de cantidad en cada consumible, suma el total al momento y crea la lista «Rajnee · Despensa» en Auctionator con cada objeto y su cantidad.
