@@ -1,3 +1,2 @@
-- Despensa: los 5 elixires de +2% de crítico se agrupan y solo sale el más barato (el tooltip enseña los demás con su precio y si tienes).
-- Recordatorios: renglones compactos de una línea (estado con ✓/✗, cuántos quedan) y cabecera ordenada.
-- Las ventanas dentro del menú se agrandan como mucho un 20%.
+- Recordatorios: un recordatorio puede valer con varios objetos («+ otro»: Lobster Stew o Baked Salmon); usa el que tengas y cuenta todos.
+- Recordatorios: la comida se detecta por «Well Fed» o por su número en el texto del buff (28 → +28 SP); «Efecto a buscar» acepta el nombre del buff o un trozo de su texto.

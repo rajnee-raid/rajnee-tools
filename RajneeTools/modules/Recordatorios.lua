@@ -19,21 +19,59 @@ local function count(id)
   return f and (f(id) or 0) or 0
 end
 
+-- un recordatorio puede valer con varios objetos (Lobster Stew o Baked Salmon)
+local function ids(e) local t = {e.id}; for _, a in ipairs(e.alts or {}) do t[#t + 1] = a end; return t end
+local function total(e) local n = 0; for _, id in ipairs(ids(e)) do n = n + count(id) end; return n end
+local function pick(e) for _, id in ipairs(ids(e)) do if count(id) > 0 then return id end end; return e.id end
+
+-- texto del tooltip de un buff (para buscar «28», «spell damage»…)
+local function buffText(i)
+  if C_TooltipInfo and C_TooltipInfo.GetUnitBuff then
+    local ok, d = pcall(C_TooltipInfo.GetUnitBuff, "player", i)
+    if ok and d and d.lines then
+      local t = {}
+      for _, l in ipairs(d.lines) do if l.leftText then t[#t + 1] = l.leftText end end
+      return table.concat(t, " "):lower()
+    end
+  end
+  return ""
+end
+
+local autoLabel
 -- ¿llevo puesto el efecto?
 local function hasAura(e)
-  local want = {}
-  if e.aura and e.aura ~= "" then want[e.aura:lower()] = true end
-  local sname, sid = itemSpell(e.id)
-  if sname then want[sname:lower()] = true end
-  if sname and (sname == "Food" or sname == "Food & Drink" or sname:find("^Food")) and not (e.aura and e.aura ~= "") then want["well fed"] = true end
-  if sid and C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID and C_UnitAuras.GetPlayerAuraBySpellID(sid) then return true end
+  local want, text = {}, {}
+  local custom = e.aura and e.aura ~= "" and e.aura:lower()
+  if custom then want[custom] = true; text[#text + 1] = custom end
+  local isFood
+  for _, id in ipairs(ids(e)) do
+    local sname, sid = itemSpell(id)
+    if sname then
+      want[sname:lower()] = true
+      if sname == "Food" or sname == "Food & Drink" or sname:find("^Food") or sname:find("^Eat") then isFood = true end
+    end
+    if sid and C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID and C_UnitAuras.GetPlayerAuraBySpellID(sid) and not isFood then return true end
+  end
+  if isFood and not custom then
+    want["well fed"] = true
+    -- la comida da un buff con otro nombre: busco su número («+28 SP» → «28» en el texto del buff)
+    local n = autoLabel(e.id):match("(%d+)")
+    if n then text[#text + 1] = n end
+  end
   for i = 1, 40 do
     local name
     if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
       local d = C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL"); name = d and d.name
     elseif UnitBuff then name = UnitBuff("player", i) end
     if not name then break end
-    if want[name:lower()] then return true end
+    local ln = name:lower()
+    if want[ln] then return true end
+    if ln ~= "food" and ln ~= "drink" and ln ~= "food & drink" and #text > 0 then
+      local bt = ln .. " " .. buffText(i)
+      for _, t in ipairs(text) do
+        if bt:find(t, 1, true) and (not tonumber(t) or bt:find("%f[%d]" .. t .. "%f[%D]")) then return true end
+      end
+    end
   end
   return false
 end
@@ -56,7 +94,7 @@ local function useText(id)
     if u then return u end
   end
 end
-local function autoLabel(id)
+function autoLabel(id)
   local u = useText(id)
   if not u then return "" end
   local lu = u:lower()
@@ -102,12 +140,13 @@ local function layout()
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
         buttons[n] = b
       end
-      b.id = e.id
+      local use = pick(e)
+      b.id = use
       b:SetAttribute("type", "item")
-      b:SetAttribute("item", "item:" .. e.id)
-      local ok, _, _, _, _, icon = pcall(GIII, e.id)
+      b:SetAttribute("item", "item:" .. use)
+      local ok, _, _, _, _, icon = pcall(GIII, use)
       b.ic:SetTexture(ok and icon or "Interface\\Icons\\INV_Misc_QuestionMark")
-      local c = count(e.id)
+      local c = total(e)
       b.ic:SetDesaturated(c == 0); b.ic:SetAlpha(c == 0 and 0.5 or 1)
       b.n:SetText(c > 0 and c or "")
       b.t:SetText((e.label and e.label ~= "") and e.label or autoLabel(e.id))
@@ -174,8 +213,12 @@ refreshWin = function()
       r.name = UI.Text(r, 11, true); r.name:SetPoint("LEFT", 52, 0); r.name:SetWidth(150); r.name:SetJustifyH("LEFT"); r.name:SetWordWrap(false)
       r.cnt = UI.Text(r, 11, true, C.dim); r.cnt:SetPoint("LEFT", 206, 0); r.cnt:SetWidth(26); r.cnt:SetJustifyH("RIGHT")
       r.lab = CreateFrame("EditBox", nil, r, "InputBoxTemplate"); r.lab:SetSize(84, 18); r.lab:SetPoint("LEFT", 246, 0); r.lab:SetAutoFocus(false)
-      r.aura = CreateFrame("EditBox", nil, r, "InputBoxTemplate"); r.aura:SetSize(130, 18); r.aura:SetPoint("LEFT", r.lab, "RIGHT", 10, 0); r.aura:SetAutoFocus(false)
+      r.aura = CreateFrame("EditBox", nil, r, "InputBoxTemplate"); r.aura:SetSize(100, 18); r.aura:SetPoint("LEFT", r.lab, "RIGHT", 10, 0); r.aura:SetAutoFocus(false)
       r.del = UI.Button(r, "Quitar", 48, 18, 9); r.del:SetPoint("RIGHT", -8, 0)
+      r.alt = UI.Button(r, "+ otro", 48, 18, 9); r.alt:SetPoint("RIGHT", r.del, "LEFT", -4, 0)
+      r.alt:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText("Otro objeto que vale igual", 1, 1, 1); GameTooltip:AddLine("Coge con el ratón un consumible que haga lo mismo (por ejemplo Baked Salmon si ya tienes Lobster Stew) y haz clic aquí o suéltalo encima. Clic derecho: quitar las alternativas.", 0.8, 0.8, 0.8, true); GameTooltip:Show() end)
+      r.alt:SetScript("OnLeave", function() GameTooltip:Hide() end)
+      r.alt:RegisterForClicks("LeftButtonUp", "RightButtonUp")
       r.labPh = UI.Text(r.lab, 10, false, C.dim); r.labPh:SetPoint("LEFT", 2, 0)
       r.auraPh = UI.Text(r.aura, 10, false, C.dim); r.auraPh:SetPoint("LEFT", 2, 0)
       local function save(self, key) local v = (self:GetText() or ""):gsub("^%s+", ""):gsub("%s+$", ""); if r.e then r.e[key] = v ~= "" and v or nil end; self:ClearFocus(); layout() end
@@ -189,15 +232,29 @@ refreshWin = function()
     local ok, _, _, _, _, icon = pcall(GIII, e.id); r.ic:SetTexture(ok and icon or nil)
     local name, _, q = GII(e.id)
     local qc = UI.Q[q or 1] or UI.Q[1]
-    r.name:SetText(name or ("objeto " .. e.id)); r.name:SetTextColor(qc[1], qc[2], qc[3])
-    local c = count(e.id)
+    local nm = name or ("objeto " .. e.id)
+    for _, a in ipairs(e.alts or {}) do nm = nm .. " / " .. (GII(a) or a) end
+    r.name:SetText(nm); r.name:SetTextColor(qc[1], qc[2], qc[3])
+    local function addAlt()
+      local k, id = GetCursorInfo()
+      if k ~= "item" then RT:Print("coge primero el otro consumible con el ratón."); return end
+      ClearCursor()
+      if id == e.id then return end
+      e.alts = e.alts or {}
+      for _, a in ipairs(e.alts) do if a == id then return end end
+      table.insert(e.alts, id); layout(); refreshWin()
+    end
+    r.alt:SetScript("OnClick", function(_, btn) if btn == "RightButton" then e.alts = nil; layout(); refreshWin() else addAlt() end end)
+    r.alt:SetScript("OnReceiveDrag", addAlt)
+    local c = total(e)
     local on = hasAura(e)
     r.st:SetTexture(on and "Interface\\RaidFrame\\ReadyCheck-Ready" or "Interface\\RaidFrame\\ReadyCheck-NotReady")
     r.cnt:SetText("x" .. c); r.cnt:SetTextColor(c > 0 and 0.85 or 0.5, c > 0 and 0.85 or 0.4, c > 0 and 0.85 or 0.4)
     if not r.lab:HasFocus() then r.lab:SetText(e.label or "") end
     if not r.aura:HasFocus() then r.aura:SetText(e.aura or "") end
     r.labPh:SetText(autoLabel(e.id)); r.labPh:SetShown((e.label or "") == "" and not r.lab:HasFocus())
-    r.auraPh:SetText((itemSpell(e.id)) or "efecto"); r.auraPh:SetShown((e.aura or "") == "" and not r.aura:HasFocus())
+    local sn = itemSpell(e.id)
+    r.auraPh:SetText((sn and sn:find("^Food")) and ("Well Fed o «" .. (autoLabel(e.id):match("%d+") or "?") .. "»") or sn or "efecto"); r.auraPh:SetShown((e.aura or "") == "" and not r.aura:HasFocus())
     r.del:SetScript("OnClick", function() for k, v in ipairs(DB.list) do if v == e then table.remove(DB.list, k) break end end; layout(); refreshWin() end)
     r:Show()
     y = y + 27
@@ -257,7 +314,7 @@ local function buildWin()
   win.empty = UI.Text(win.body, 12, false, C.dim); win.empty:SetPoint("TOP", 0, -120); win.empty:SetWidth(440)
   win.empty:SetText("Arrastra aquí tus consumibles de banda: frascos, elixires, comida, aceites… Fuera de combate en banda te saldrán los que te falten.")
   win.foot = UI.Footer(win, 24)
-  win.foot.text:SetText("«Efecto a buscar»: el nombre del buff si no coincide con el del objeto (para la comida ya busco «Well Fed»)")
+  win.foot.text:SetText("«Efecto a buscar»: nombre del buff o un trozo de su texto (p. ej. «28» o «spell damage»)")
   win:SetScript("OnShow", refreshWin)
 end
 
