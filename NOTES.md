@@ -1,1 +1,3 @@
-- Nuevo módulo Recordatorios (/recordatorios): lista de consumibles; fuera de combate en banda aparece una barra con los que no llevas puestos, clic para usarlos, en gris si no te quedan y con lo que hacen debajo («+400 HP»).
+- Despensa: los 5 elixires de +2% de crítico se agrupan y solo sale el más barato (el tooltip enseña los demás con su precio y si tienes).
+- Recordatorios: renglones compactos de una línea (estado con ✓/✗, cuántos quedan) y cabecera ordenada.
+- Las ventanas dentro del menú se agrandan como mucho un 20%.

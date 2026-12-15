@@ -243,7 +243,7 @@ function RT:OpenHere(frameName, opener, force)
   f:SetParent(holder); f:SetFrameStrata(menu:GetFrameStrata()); f:SetFrameLevel(menu:GetFrameLevel() + 10)
   -- que quepa entero en la zona de contenido (y la llene): escala propia según su tamaño
   local hw, hh = holder:GetWidth() - 24, holder:GetHeight() - 24
-  local fs = math.min(hw / f:GetWidth(), hh / f:GetHeight(), 1.5)
+  local fs = math.min(hw / f:GetWidth(), hh / f:GetHeight(), 1.2)
   if fs <= 0 or fs ~= fs then fs = 1 end
   f:SetScale(fs)
   f:ClearAllPoints(); f:SetPoint("TOP", holder, "TOP", 0, -12 / fs)

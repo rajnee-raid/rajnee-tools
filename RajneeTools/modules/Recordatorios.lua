@@ -167,14 +167,15 @@ refreshWin = function()
   for i, e in ipairs(DB.list) do
     local r = rows[i]
     if not r then
-      r = CreateFrame("Frame", nil, win.list.child); r:SetHeight(40)
+      r = CreateFrame("Frame", nil, win.list.child); r:SetHeight(26)
       r.bg = r:CreateTexture(nil, "BACKGROUND"); r.bg:SetAllPoints()
-      r.ic = r:CreateTexture(nil, "ARTWORK"); r.ic:SetSize(30, 30); r.ic:SetPoint("LEFT", 8, 0); r.ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-      r.name = UI.Text(r, 12, true); r.name:SetPoint("TOPLEFT", 46, -4); r.name:SetWidth(170); r.name:SetJustifyH("LEFT"); r.name:SetWordWrap(false)
-      r.st = UI.Text(r, 10, false, C.dim); r.st:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -3)
-      r.lab = CreateFrame("EditBox", nil, r, "InputBoxTemplate"); r.lab:SetSize(90, 20); r.lab:SetPoint("LEFT", 236, 0); r.lab:SetAutoFocus(false)
-      r.aura = CreateFrame("EditBox", nil, r, "InputBoxTemplate"); r.aura:SetSize(120, 20); r.aura:SetPoint("LEFT", r.lab, "RIGHT", 12, 0); r.aura:SetAutoFocus(false)
-      r.del = UI.Button(r, "Quitar", 54, 20, 9); r.del:SetPoint("RIGHT", -8, 0)
+      r.ic = r:CreateTexture(nil, "ARTWORK"); r.ic:SetSize(20, 20); r.ic:SetPoint("LEFT", 8, 0); r.ic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+      r.st = r:CreateTexture(nil, "ARTWORK"); r.st:SetSize(12, 12); r.st:SetPoint("LEFT", 34, 0)
+      r.name = UI.Text(r, 11, true); r.name:SetPoint("LEFT", 52, 0); r.name:SetWidth(150); r.name:SetJustifyH("LEFT"); r.name:SetWordWrap(false)
+      r.cnt = UI.Text(r, 11, true, C.dim); r.cnt:SetPoint("LEFT", 206, 0); r.cnt:SetWidth(26); r.cnt:SetJustifyH("RIGHT")
+      r.lab = CreateFrame("EditBox", nil, r, "InputBoxTemplate"); r.lab:SetSize(84, 18); r.lab:SetPoint("LEFT", 246, 0); r.lab:SetAutoFocus(false)
+      r.aura = CreateFrame("EditBox", nil, r, "InputBoxTemplate"); r.aura:SetSize(130, 18); r.aura:SetPoint("LEFT", r.lab, "RIGHT", 10, 0); r.aura:SetAutoFocus(false)
+      r.del = UI.Button(r, "Quitar", 48, 18, 9); r.del:SetPoint("RIGHT", -8, 0)
       r.labPh = UI.Text(r.lab, 10, false, C.dim); r.labPh:SetPoint("LEFT", 2, 0)
       r.auraPh = UI.Text(r.aura, 10, false, C.dim); r.auraPh:SetPoint("LEFT", 2, 0)
       local function save(self, key) local v = (self:GetText() or ""):gsub("^%s+", ""):gsub("%s+$", ""); if r.e then r.e[key] = v ~= "" and v or nil end; self:ClearFocus(); layout() end
@@ -190,14 +191,16 @@ refreshWin = function()
     local qc = UI.Q[q or 1] or UI.Q[1]
     r.name:SetText(name or ("objeto " .. e.id)); r.name:SetTextColor(qc[1], qc[2], qc[3])
     local c = count(e.id)
-    r.st:SetText((hasAura(e) and "|cff66e673lo llevas puesto|r" or "|cffe0a070no lo llevas|r") .. "  ·  tienes " .. c)
+    local on = hasAura(e)
+    r.st:SetTexture(on and "Interface\\RaidFrame\\ReadyCheck-Ready" or "Interface\\RaidFrame\\ReadyCheck-NotReady")
+    r.cnt:SetText("x" .. c); r.cnt:SetTextColor(c > 0 and 0.85 or 0.5, c > 0 and 0.85 or 0.4, c > 0 and 0.85 or 0.4)
     if not r.lab:HasFocus() then r.lab:SetText(e.label or "") end
     if not r.aura:HasFocus() then r.aura:SetText(e.aura or "") end
     r.labPh:SetText(autoLabel(e.id)); r.labPh:SetShown((e.label or "") == "" and not r.lab:HasFocus())
     r.auraPh:SetText((itemSpell(e.id)) or "efecto"); r.auraPh:SetShown((e.aura or "") == "" and not r.aura:HasFocus())
     r.del:SetScript("OnClick", function() for k, v in ipairs(DB.list) do if v == e then table.remove(DB.list, k) break end end; layout(); refreshWin() end)
     r:Show()
-    y = y + 41
+    y = y + 27
   end
   for j = #DB.list + 1, #rows do rows[j]:Hide() end
   win.list.child:SetHeight(math.max(1, y)); win.list.Update()
@@ -209,10 +212,10 @@ refreshWin = function()
 end
 
 local function buildWin()
-  win = UI.Window("RajneeBuffsFrame", 560, 460, {title = "Recordatorios", sub = "Consumibles que te faltan fuera de combate · clic para usarlos", icon = "Interface\\Icons\\INV_Potion_97", db = DB})
-  local top = CreateFrame("Frame", nil, win.body); top:SetPoint("TOPLEFT"); top:SetPoint("TOPRIGHT"); top:SetHeight(60)
+  win = UI.Window("RajneeBuffsFrame", 560, 400, {title = "Recordatorios", sub = "Consumibles que te faltan fuera de combate · clic para usarlos", icon = "Interface\\Icons\\INV_Potion_97", db = DB})
+  local top = CreateFrame("Frame", nil, win.body); top:SetPoint("TOPLEFT"); top:SetPoint("TOPRIGHT"); top:SetHeight(58)
   -- añadir
-  local ab = CreateFrame("EditBox", nil, top, "InputBoxTemplate"); ab:SetSize(240, 20); ab:SetPoint("TOPLEFT", 14, -8); ab:SetAutoFocus(false)
+  local ab = CreateFrame("EditBox", nil, top, "InputBoxTemplate"); ab:SetSize(220, 20); ab:SetPoint("TOPLEFT", 14, -8); ab:SetAutoFocus(false)
   local ph = UI.Text(ab, 11, false, C.dim); ph:SetPoint("LEFT", 2, 0); ph:SetText("Añadir: arrastra, Shift+clic o nº")
   ab:SetScript("OnTextChanged", function(self) ph:SetShown(self:GetText() == "" and not self:HasFocus()) end)
   ab:SetScript("OnEditFocusGained", function() ph:Hide() end)
@@ -232,24 +235,24 @@ local function buildWin()
   if ChatEdit_InsertLink then hooksecurefunc("ChatEdit_InsertLink", grab) end
   if ChatFrameUtil and ChatFrameUtil.InsertLink then hooksecurefunc(ChatFrameUtil, "InsertLink", grab) end
   -- casilla grande donde soltar
-  local drop = CreateFrame("Button", nil, top); drop:SetSize(36, 36); drop:SetPoint("LEFT", ab, "RIGHT", 10, -6)
+  local drop = CreateFrame("Button", nil, top); drop:SetSize(22, 22); drop:SetPoint("LEFT", ab, "RIGHT", 8, 0)
   UI.Solid(drop, "BACKGROUND", C.panel, 1):SetAllPoints(); UI.Border(drop, C.accent)
-  local dt = UI.Text(drop, 18, true, C.accent); dt:SetPoint("CENTER"); dt:SetText("+")
+  local dt = UI.Text(drop, 14, true, C.accent); dt:SetPoint("CENTER"); dt:SetText("+")
   drop:SetScript("OnReceiveDrag", function() local k, id = GetCursorInfo(); if k == "item" then ClearCursor(); addItem(id) end end)
   drop:SetScript("OnClick", function() local k, id = GetCursorInfo(); if k == "item" then ClearCursor(); addItem(id) end end)
   drop:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText("Suelta aquí un consumible", 1, 1, 1); GameTooltip:Show() end)
   drop:SetScript("OnLeave", function() GameTooltip:Hide() end)
   -- opciones
-  win.onBtn = UI.Button(top, "Activado", 86, 20, 10); win.onBtn:SetPoint("TOPRIGHT", -10, -8)
+  win.onBtn = UI.Button(top, "Activado", 80, 20, 10); win.onBtn:SetPoint("TOPRIGHT", -10, -8)
   win.onBtn:SetScript("OnClick", function() DB.enabled = DB.enabled == false; layout(); refreshWin() end)
   win.lockBtn = UI.Button(top, "Barra bloqueada", 130, 20, 10); win.lockBtn:SetPoint("TOPRIGHT", win.onBtn, "BOTTOMRIGHT", 0, -6)
   win.lockBtn:SetScript("OnClick", function() if InCombatLockdown() then return end DB.locked = not DB.locked or nil; layout(); refreshWin() end)
-  win.whereBtn = UI.Button(top, "Cuándo: En banda", 150, 20, 10); win.whereBtn:SetPoint("RIGHT", win.lockBtn, "LEFT", -6, 0)
+  win.whereBtn = UI.Button(top, "Cuándo: En banda", 160, 20, 10); win.whereBtn:SetPoint("TOPLEFT", 14, -34)
   win.whereBtn:SetScript("OnClick", function() local nx = {raid = "party", party = "always", always = "raid"}; DB.where = nx[DB.where or "raid"]; layout(); refreshWin() end)
   -- cabecera de columnas
   local hd = CreateFrame("Frame", nil, win.body); hd:SetPoint("TOPLEFT", 0, -62); hd:SetPoint("TOPRIGHT", 0, -62); hd:SetHeight(18)
   local function col(t, x) local f = UI.Text(hd, 10, true, C.dim); f:SetPoint("LEFT", x, 0); f:SetText(t) end
-  col("CONSUMIBLE", 46); col("TEXTO DEBAJO", 238); col("EFECTO A BUSCAR", 340)
+  col("CONSUMIBLE", 52); col("QUEDAN", 196); col("TEXTO DEBAJO", 248); col("EFECTO A BUSCAR", 342)
   win.list = UI.Scroll(win.body); win.list:SetPoint("TOPLEFT", 0, -82); win.list:SetPoint("BOTTOMRIGHT", 0, 24)
   win.empty = UI.Text(win.body, 12, false, C.dim); win.empty:SetPoint("TOP", 0, -120); win.empty:SetWidth(440)
   win.empty:SetText("Arrastra aquí tus consumibles de banda: frascos, elixires, comida, aceites… Fuera de combate en banda te saldrán los que te falten.")

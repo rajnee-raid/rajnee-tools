@@ -29,11 +29,11 @@ local SECTIONS = {
 local ITEMS = {
   {"Flask of Supreme Power", 13512, "buff", "+150 Spell Power", {sp = 150}, 120},
   {"Greater Arcane Elixir", 13454, "buff", "+35 Spell Power", {sp = 35}, 60},
-  {"Elixir of the Owl", 250337, "buff", "+2% crit", {crit = 2}, 60, "Los de crítico no se acumulan entre sí"},
-  {"Elixir of the Grizzly", 250351, "buff", "+2% crit", {crit = 2}, 60},
-  {"Elixir of the Whale", 250348, "buff", "+2% crit", {crit = 2}, 60},
-  {"Elixir of Sages", 250338, "buff", "+2% crit", {crit = 2}, 60},
-  {"Elixir of the Mongoose", 13452, "buff", "+2% crit", {crit = 2}, 60},
+  {"Elixir of the Owl", 250337, "buff", "+2% crit", {crit = 2}, 60, "Los de crítico no se acumulan entre sí", g = "crit2"},
+  {"Elixir of the Grizzly", 250351, "buff", "+2% crit", {crit = 2}, 60, g = "crit2"},
+  {"Elixir of the Whale", 250348, "buff", "+2% crit", {crit = 2}, 60, g = "crit2"},
+  {"Elixir of Sages", 250338, "buff", "+2% crit", {crit = 2}, 60, g = "crit2"},
+  {"Elixir of the Mongoose", 13452, "buff", "+2% crit", {crit = 2}, 60, g = "crit2"},
   {"Greater Mageblood Elixir", 250341, "buff", "+20 MP5", {mp5 = 20}, 60},
   {"Cerebral Cortex Compound", 8423, "buff", "+25 Intellect", {int = 25}, 60},
   {"Elixir of Fire Power", 6373, "buff", "+10 Fire SP", {firesp = 10}, 60, "Solo Fuego"},
@@ -154,6 +154,14 @@ local function rowTip(self)
     GameTooltip:AddDoubleLine("Tienes", self.bags .. " en bolsas" .. (self.all > self.bags and (" · " .. (self.all - self.bags) .. " en el banco") or ""), 0.8, 0.8, 0.8, 0.4, 1, 0.5)
   end
   if self.item[7] then GameTooltip:AddLine(self.item[7], 1, 0.82, 0, true) end
+  if self.alts and #self.alts > 0 then
+    GameTooltip:AddLine(" ")
+    GameTooltip:AddLine("Hacen lo mismo (no se acumulan):", 0.86, 0.6, 0.42)
+    for _, o in ipairs(self.alts) do
+      local tiene = (o.all or 0) > 0 and ("  |cff66e673tienes " .. o.all .. "|r") or ""
+      GameTooltip:AddDoubleLine(o.it[1] .. tiene, UI.Money(o.p, 11) or "sin precio", 0.8, 0.8, 0.8, 1, 1, 1)
+    end
+  end
   if not self.p then GameTooltip:AddLine("Sin precio: búscalo una vez en la subasta (o haz un escaneo completo con Auctionator).", 0.7, 0.7, 0.7, true) end
   GameTooltip:Show()
 end
@@ -235,6 +243,27 @@ refreshInner = function()
         if not DB.onlyHave or all > 0 then list[#list + 1] = {it = it, p = p, id = id, m = metric(it, p), bags = bags, all = all} end
       end
     end
+    -- los que hacen lo mismo (los 5 elixires de +2 % de crítico): solo el más barato
+    do
+      local best, keep = {}, {}
+      for _, e in ipairs(list) do
+        local g = e.it.g
+        if g then
+          local b = best[g]
+          if not b or ((e.p or 1e12) < (b.p or 1e12)) then best[g] = e end
+        end
+      end
+      for _, e in ipairs(list) do
+        local g = e.it.g
+        if not g then keep[#keep + 1] = e
+        elseif best[g] == e then
+          e.alts = {}
+          for _, o in ipairs(list) do if o.it.g == g and o ~= e then e.alts[#e.alts + 1] = o end end
+          keep[#keep + 1] = e
+        end
+      end
+      list = keep
+    end
     if #list > 0 then
       i = i + 1
       local h = getRow(i)
@@ -262,7 +291,8 @@ refreshInner = function()
           if e.id and GII then local ok2, _, _, qq = pcall(GII, e.id); if ok2 then q = qq end end
           local qc = UI.Q[q or 1] or UI.Q[1]
           r.name:SetText(e.it[1]); r.name:SetTextColor(qc[1], qc[2], qc[3])
-          r.eff:SetText(e.it[4] .. (e.it[7] and ("  ·  " .. e.it[7]) or ""))
+          r.alts = e.alts
+          r.eff:SetText(e.it[4] .. (e.alts and #e.alts > 0 and ("  ·  el más barato de " .. (#e.alts + 1)) or (e.it[7] and ("  ·  " .. e.it[7]) or "")))
           r.price:SetText(UI.Money(e.p, 12) or "|cff6f665csin precio|r")
           local best = k == 1 and e.m and e.m > 0
           r.metric:SetText(sec.key == "none" and "" or ((best and "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_1:12:12|t " or "") .. fmt(e.m)))
