@@ -138,11 +138,16 @@ local function setDest(key)
   DB.lastDest = key
   if refresh then refresh() end
 end
+-- oro por hora de la sesión (media desde que empezó)
+local function perHour(se)
+  local secs = math.max(60, time() - se.start) -- el primer minuto cuenta como un minuto
+  return math.floor(se.money * 3600 / secs)
+end
 local function sessionToggle()
   if CDB.session then
     local se = CDB.session
     local mins = math.floor((time() - se.start) / 60)
-    RT:Print(("sesión terminada: %dh %02dm · %d portales · %d aguas · %s"):format(math.floor(mins / 60), mins % 60, se.portals, se.water, money(se.money)))
+    RT:Print(("sesión terminada: %dh %02dm · %d portales · %d aguas · %s · %s/h"):format(math.floor(mins / 60), mins % 60, se.portals, se.water, money(se.money), money(perHour(se))))
     CDB.lastSession = se; CDB.session = nil
   else
     CDB.session = {start = time(), money = 0, portals = 0, water = 0}
@@ -259,7 +264,7 @@ end
 -- Ventanita (aparece sola en la capital)
 -------------------------------------------------------------------------------
 local mini, toggle
-local MINI_W, ROW_H, MAXROWS = 270, 32, 6
+local MINI_W, ROW_H, MAXROWS = 300, 32, 6
 local function buildMini()
   mini = CreateFrame("Frame", "RajneePortalesMini", UIParent)
   mini:SetWidth(MINI_W); mini:SetFrameStrata("MEDIUM"); mini:SetClampedToScreen(true); mini:SetMovable(true)
@@ -317,7 +322,7 @@ local function refreshMini()
   if se then
     local m = math.floor((time() - se.start) / 60)
     mini.info:SetText(("%dh%02d · %d port."):format(math.floor(m / 60), m % 60, se.portals))
-    mini.money:SetText(money(se.money)); mini.sess:SetText("Parar")
+    mini.money:SetText(money(se.money) .. "  |cffa89880" .. money(perHour(se)):gsub("|cffffffff", "|cffd8c8a8") .. "/h|r"); mini.sess:SetText("Parar")
   else
     mini.info:SetText(on and "Escuchando" or "Apagado")
     mini.money:SetText(""); mini.sess:SetText("Empezar")
@@ -350,7 +355,7 @@ local function refreshWin()
   if se then
     local m = math.floor((time() - se.start) / 60)
     win.stats:SetText(("Sesión %dh %02dm · %d portales · %d aguas"):format(math.floor(m / 60), m % 60, se.portals, se.water))
-    win.money:SetText(money(se.money))
+    win.money:SetText(money(se.money) .. "   ·   " .. money(perHour(se)) .. " por hora")
   else
     win.stats:SetText(("Hoy %d portales · %d aguas"):format(d.portals, d.water))
     win.money:SetText("Hoy " .. money(d.money))

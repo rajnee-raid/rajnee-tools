@@ -1,1 +1,1 @@
-- Portales: cada persona muestra debajo el canal (/2, /6, /y, /s, /w) y el mensaje por el que se la invitó.
+- Portales: oro por hora de la sesión (media desde que la empiezas) en la ventanita, en la ventana y en el resumen final.
