@@ -66,7 +66,7 @@ local function readStats(link)
         local t = l.leftText or ""
         for _, p in ipairs(TIP_PAT) do local n = t:match(p[1]); if n then out[p[2]] = (out[p[2]] or 0) + tonumber(n); any = true end end
       end
-      if #data.lines > 1 then any = true end
+      if #data.lines > 2 and not any and GetItemInfo(link) then any = true end
     end
   end
   if not any then return nil end -- aún sin datos del servidor
@@ -353,6 +353,38 @@ local function label(i, txt)
   return l
 end
 
+-- nombre, calidad y nivel requerido de un objeto (de la caché del juego o de la de la Subasta portátil)
+local metaCache = {}
+local function meta(id)
+  local m = metaCache[id]
+  if m then return m end
+  local P = RajneeToolsDB and RajneeToolsDB.precios
+  local name, _, q, _, req = GetItemInfo(id)
+  if not name and P and P.names and P.names[id] and P.lvl and P.lvl[id] then name, q, req = P.names[id], P.qual and P.qual[id], P.lvl[id] end
+  if not name or not req then return nil end
+  m = {name = name, q = q, req = req}
+  metaCache[id] = m
+  return m
+end
+-- pedir datos al servidor de 40 en 40, sin inundarlo
+local wantQ, wantSet, loader = {}, {}, nil
+local function want(id)
+  if wantSet[id] then return end
+  wantSet[id] = true; wantQ[#wantQ + 1] = id
+  if loader then return end
+  loader = true
+  local function step()
+    local n = 0
+    while #wantQ > 0 and n < 40 do
+      local x = table.remove(wantQ, 1)
+      if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, x) end
+      n = n + 1
+    end
+    if #wantQ > 0 then C_Timer.After(0.2, step) else loader = nil; C_Timer.After(2, function() wipe(wantSet); if refresh then refresh() end end) end
+  end
+  C_Timer.After(0, step)
+end
+
 refresh = function()
   if not win or not win:IsShown() then return end
   for _, r in ipairs(rows) do r:Hide() end
@@ -365,27 +397,31 @@ refresh = function()
   for _, it in ipairs(CDB.results or {}) do list[#list + 1] = it; seenKey[key(it.link)] = true end
   if #adb == 0 then readAuctionator() end
   for _, it in ipairs(adb) do if not seenKey[key(it.link)] then list[#list + 1] = it end end
-  -- agrupar por hueco
-  local bySlot, pending = {}, 0
+  -- agrupar por hueco. Solo cuenta lo que el juego ya ha cargado (nombre y nivel requerido):
+  -- lo demás se pide poco a poco y va apareciendo
+  local bySlot, pending, total = {}, 0, 0
+  local get = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
   for _, it in ipairs(list) do
-    local st = readStats(it.link)
-    if not st then
-      pending = pending + 1
-      local id = tonumber(it.link:match("item:(%d+)"))
-      if id and C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
-    else
-      local get = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
-      local _, _, _, equipLoc = get(it.link)
-      local sc = score(st)
-      local g, slot = gain(equipLoc, sc)
-      if not g and it.slot then g, slot = gainSlot(it.slot, sc) end
-      local name, _, q, _, minLvl, _, _, _, _, tex = GetItemInfo(it.link)
-      local req = minLvl or it.lvl
-      if not req then pending = pending + 1; req = 0 end
-      local inRange = minLvl == nil or (req <= lv + AHEAD)
-      if g and sc > 0 and inRange and (win.all or g > 0) then
-        bySlot[slot] = bySlot[slot] or {}
-        table.insert(bySlot[slot], {link = it.link, price = it.price, st = st, sc = sc, g = g, req = req, name = name, q = q, tex = tex, adb = it.adb, age = it.age})
+    local id = tonumber(it.link:match("item:(%d+)"))
+    if id then
+      total = total + 1
+      local m = meta(id)
+      if not m then pending = pending + 1; want(id)
+      elseif m.req <= lv + AHEAD then
+        local st = readStats(it.link)
+        if not st then pending = pending + 1; want(id)
+        else
+          local _, _, _, equipLoc, tex = get(id)
+          local sc = score(st)
+          local g, slot = gain(equipLoc, sc)
+          if not g and it.slot then g, slot = gainSlot(it.slot, sc) end
+          if g and sc > 0 and (win.all or g > 0) then
+            bySlot[slot] = bySlot[slot] or {}
+            -- el nombre con sufijo («of the Monkey») sale del enlace completo si lo hay
+            local full = it.link:match("|h%[(.-)%]|h") or ((select(1, GetItemInfo(it.link))) or m.name)
+            table.insert(bySlot[slot], {link = it.link, price = it.price, st = st, sc = sc, g = g, req = m.req, name = full, q = m.q, tex = tex, adb = it.adb, age = it.age})
+          end
+        end
       end
     end
   end
@@ -434,7 +470,7 @@ refresh = function()
   if scan then
     local n = 0; for _ in pairs(scan.found) do n = n + 1 end
     setStatus(("|cffe0c060Buscando %s|r (%d/%d) · %d piezas"):format(QUERIES[scan.qi] and QUERIES[scan.qi].name or "", math.min(scan.qi, #QUERIES), #QUERIES, n))
-  elseif pending > 0 then setStatus(("Cargando datos de %d piezas…"):format(pending)) elseif CDB.at then
+  elseif pending > 0 then setStatus(("Cargando datos: %d de %d piezas…"):format(total - pending, total)) elseif CDB.at then
     setStatus(("Mirado a las %s%s"):format(date("%H:%M", CDB.at), (CDB.level and CDB.level ~= lv) and (" (con nivel " .. CDB.level .. ")") or ""))
   else setStatus("") end
   content:SetHeight(-y + 4)

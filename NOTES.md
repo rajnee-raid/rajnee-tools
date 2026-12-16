@@ -1,2 +1,3 @@
-- Arreglado: la Subasta portátil y Twink usaban una función que este cliente no tiene (GetItemInfo): miles de errores, ningún nombre y ninguna pieza. Ahora usan C_Item.
-- Subasta portátil: ya no toca nunca los favoritos de la AH; solo los lee para copiarlos.
+- Twink: solo enseña piezas cuando el juego ya sabe su nombre y nivel requerido (nada de «?» ni piezas de nivel 56).
+- Twink: los datos se piden al servidor poco a poco; arriba un contador que solo sube («Cargando datos: X de Y»).
+- Twink: el icono sale siempre, aunque falten datos.
