@@ -1,3 +1,2 @@
-- Portales: el tick automático al completar un trade es más fiable (lee el nombre en cada paso del trade, usa a quién le abriste el comercio y, si solo hay una persona de la cola en tu grupo, es ella).
-- Portales: si no sabe de quién era el trade, te lo dice en el chat.
-- Portales: ventanita algo más grande y con letra mayor.
+- Portales: la moneda abre el comercio aunque el nombre venga con otras mayúsculas o reino; también vale si tienes a esa persona en el objetivo.
+- Portales: si no puede comerciar, dice el motivo exacto (no está en el grupo, demasiado lejos o el cliente no lo permite).

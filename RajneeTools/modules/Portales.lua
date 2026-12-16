@@ -62,9 +62,17 @@ local sel        -- cliente elegido para el botón del portal
 local refresh
 local function shortName(n) return (n or ""):match("^([^%-]+)") or n end
 local function find(name) local s = shortName(name); for i, q in ipairs(queue) do if q.name == name or q.short == s then return q, i end end end
+-- unidad del grupo (party1, raid3…) para un nombre; tolera mayúsculas y reino
 local function unitFor(short)
-  for i = 1, 4 do local u = "party" .. i; if UnitExists(u) and UnitName(u) == short then return u end end
-  for i = 1, 40 do local u = "raid" .. i; if UnitExists(u) and UnitName(u) == short then return u end end
+  if not short then return end
+  local want = shortName(short):lower()
+  local function same(u)
+    if not UnitExists(u) then return false end
+    local n = UnitName(u)
+    return n and shortName(n):lower() == want
+  end
+  for i = 1, 4 do local u = "party" .. i; if same(u) then return u end end
+  for i = 1, 40 do local u = "raid" .. i; if same(u) then return u end end
 end
 local function current()
   if sel then for _, q in ipairs(queue) do if q == sel then return q end end end
@@ -234,8 +242,22 @@ local function clientRow(parent, h, fs)
   r.no:SetScript("OnClick", function(_, btn) if r.q then if IsShiftKeyDown() then DB.block[r.q.short] = true end; remove(r.q, false) end end)
   r.tr:SetScript("OnClick", function()
     if not r.q then return end
-    local u = unitFor(r.q.short)
-    if u and InitiateTrade then lastTradeClick = r.q.short; InitiateTrade(u) else RT:Print(r.q.short .. " aún no está en tu grupo o no está cerca.") end
+    local short = r.q.short
+    -- unidad: del grupo; si no, tu objetivo o el ratón si es esa persona
+    local u = unitFor(short)
+    if not u then
+      for _, x in ipairs({"target", "mouseover"}) do
+        local n = UnitExists(x) and UnitName(x)
+        if n and n:lower() == short:lower() then u = x; break end
+      end
+    end
+    local fn = InitiateTrade or (C_TradeInfo and C_TradeInfo.InitiateTrade)
+    if not fn then RT:Print("este cliente no deja abrir el comercio desde un addon: ábrelo tú.") return end
+    if not u then RT:Print(short .. " no está en tu grupo todavía (o no lo tienes en el objetivo).") return end
+    if CheckInteractDistance and CheckInteractDistance(u, 2) == false then RT:Print(short .. " está demasiado lejos para comerciar.") return end
+    lastTradeClick = short
+    local ok = pcall(fn, u)
+    if not ok then pcall(fn, short) end
   end)
   return r
 end
