@@ -1,2 +1,2 @@
-- Portales: al completar un trade con alguien de la cola se marca el ✓ solo.
-- Portales: con el ✓ de un portal, sale del grupo cuando lo cruza (o al minuto y medio), no a los 10 s.
+- Portales: la ventanita tiene una franja de sesión con tres casillas: tiempo, recaudado y por hora.
+- Portales: la barra de arriba solo dice si escucha el chat; con la escucha apagada la sesión sigue contando trades.

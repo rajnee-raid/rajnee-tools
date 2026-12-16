@@ -281,7 +281,7 @@ end
 -- Ventanita (aparece sola en la capital)
 -------------------------------------------------------------------------------
 local mini, toggle
-local MINI_W, ROW_H, MAXROWS = 300, 32, 6
+local MINI_W, ROW_H, MAXROWS, STRIP_H = 300, 32, 6, 30
 local function buildMini()
   mini = CreateFrame("Frame", "RajneePortalesMini", UIParent)
   mini:SetWidth(MINI_W); mini:SetFrameStrata("MEDIUM"); mini:SetClampedToScreen(true); mini:SetMovable(true)
@@ -301,16 +301,27 @@ local function buildMini()
   mini.info = UI.Text(bar, 10, false, C.dim); mini.info:SetPoint("LEFT", mini.dot, "RIGHT", 5, 0)
   mini.sess = UI.Button(bar, "Empezar", 56, 14, 9); mini.sess:SetPoint("RIGHT", -3, 0); mini.sess:SetScript("OnClick", sessionToggle)
   tip(mini.sess, "Sesión", "Empieza o termina una sesión: cuenta el tiempo, los portales y aguas marcados con |TInterface\\RaidFrame\\ReadyCheck-Ready:12|t y el dinero recibido por comercio.")
-  mini.money = UI.Text(bar, 11, true); mini.money:SetPoint("RIGHT", mini.sess, "LEFT", -6, 0)
+  -- franja de la sesión: tres casillas (tiempo · recaudado · por hora), siempre visible
+  local strip = CreateFrame("Frame", nil, mini); strip:SetHeight(STRIP_H); strip:SetPoint("TOPLEFT", 0, -18); strip:SetPoint("TOPRIGHT", 0, -18)
+  UI.Solid(strip, "BACKGROUND", {0.12, 0.10, 0.085}, 1):SetAllPoints()
+  mini.cells = {}
+  local cw = MINI_W / 3
+  for i, lab in ipairs({"TIEMPO", "RECAUDADO", "POR HORA"}) do
+    local l = UI.Text(strip, 8, false, C.dim); l:SetPoint("TOP", strip, "TOPLEFT", cw * (i - 0.5), -3); l:SetText(lab)
+    local v = UI.Text(strip, 12, true); v:SetPoint("TOP", l, "BOTTOM", 0, -2)
+    mini.cells[i] = v
+    if i > 1 then local sep = UI.Solid(strip, "ARTWORK", C.line, 1); sep:SetSize(1, STRIP_H - 8); sep:SetPoint("LEFT", strip, "TOPLEFT", cw * (i - 1), -STRIP_H / 2) end
+  end
+  mini.idle = UI.Text(strip, 10, false, C.dim); mini.idle:SetPoint("CENTER"); mini.idle:SetText("Sin sesión · pulsa Empezar para contar tiempo y oro")
   -- portal
   mini.portal = portalButton(mini, "RajneePortalMiniButton", 34, false)
-  mini.portal:SetPoint("TOPLEFT", 3, -21); mini.portal:SetPoint("RIGHT", mini, "RIGHT", -3, 0)
+  mini.portal:SetPoint("TOPLEFT", 3, -21 - STRIP_H); mini.portal:SetPoint("RIGHT", mini, "RIGHT", -3, 0)
   table.insert(buttons, mini.portal)
   -- renglones
   mini.rows = {}
   for i = 1, MAXROWS do
     local r = clientRow(mini, ROW_H, 11)
-    r:SetPoint("TOPLEFT", 3, -58 - (i - 1) * (ROW_H + 1)); r:SetPoint("RIGHT", mini, "RIGHT", -3, 0)
+    r:SetPoint("TOPLEFT", 3, -58 - STRIP_H - (i - 1) * (ROW_H + 1)); r:SetPoint("RIGHT", mini, "RIGHT", -3, 0)
     r:Hide(); mini.rows[i] = r
   end
   -- abajo: destino y anuncio
@@ -325,7 +336,7 @@ local function buildMini()
   local an = UI.Button(mini.foot, "Anunciar en /" .. (DB.channel or 1), 110, 16, 9); an:SetPoint("RIGHT", -3, 0); an:SetScript("OnClick", doAnnounce)
   mini.an = an
   tip(an, "Anunciar", "Envía tu anuncio (lo escribes en la ventana completa) al canal. Como mucho uno cada 30 s.")
-  mini.empty = UI.Text(mini, 10, false, C.dim); mini.empty:SetPoint("TOPLEFT", 8, -60); mini.empty:SetText("Nadie ha pedido nada todavía.")
+  mini.empty = UI.Text(mini, 10, false, C.dim); mini.empty:SetPoint("TOPLEFT", 8, -60 - STRIP_H); mini.empty:SetText("Nadie ha pedido nada todavía.")
 end
 local function refreshMini()
   if not mini then return end
@@ -334,15 +345,19 @@ local function refreshMini()
   local n = math.min(#queue, MAXROWS)
   for i, r in ipairs(mini.rows) do if queue[i] then paintRow(r, queue[i], i) else r:Hide() end end
   mini.empty:SetShown(n == 0)
-  mini:SetHeight(58 + math.max(1, n) * (ROW_H + 1) + 24)
+  mini:SetHeight(58 + STRIP_H + math.max(1, n) * (ROW_H + 1) + 24)
   local se = CDB.session
+  mini.info:SetText(on and "Escuchando el chat" or "|cff9a8a7aNo escucha|r · trades sí cuentan")
+  for _, c in ipairs(mini.cells) do c:SetShown(se ~= nil) end
+  mini.idle:SetShown(not se)
   if se then
-    local m = math.floor((time() - se.start) / 60)
-    mini.info:SetText(("%dh%02d · %d port."):format(math.floor(m / 60), m % 60, se.portals))
-    mini.money:SetText(money(se.money) .. "  |cffa89880" .. money(perHour(se)):gsub("|cffffffff", "|cffd8c8a8") .. "/h|r"); mini.sess:SetText("Parar")
+    local secs = time() - se.start
+    mini.cells[1]:SetText(("%d:%02d"):format(math.floor(secs / 3600), math.floor(secs / 60) % 60))
+    mini.cells[2]:SetText(money(se.money))
+    mini.cells[3]:SetText(money(perHour(se)))
+    mini.sess:SetText("Parar")
   else
-    mini.info:SetText(on and "Escuchando" or "Apagado")
-    mini.money:SetText(""); mini.sess:SetText("Empezar")
+    mini.sess:SetText("Empezar")
   end
   mini.an:SetText("Anunciar en /" .. (DB.channel or 1))
 end
@@ -372,7 +387,7 @@ local function refreshWin()
   if se then
     local m = math.floor((time() - se.start) / 60)
     win.stats:SetText(("Sesión %dh %02dm · %d portales · %d aguas"):format(math.floor(m / 60), m % 60, se.portals, se.water))
-    win.money:SetText(money(se.money) .. "   ·   " .. money(perHour(se)) .. " por hora")
+    win.money:SetText("|cff9a8a7aRecaudado|r " .. money(se.money) .. "     |cff9a8a7aPor hora|r " .. money(perHour(se)))
   else
     win.stats:SetText(("Hoy %d portales · %d aguas"):format(d.portals, d.water))
     win.money:SetText("Hoy " .. money(d.money))
