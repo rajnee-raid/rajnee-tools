@@ -134,7 +134,6 @@ local function finish()
   CDB.results = list; CDB.at = time(); CDB.level = level()
   local n = #list
   scan = nil
-  setStatus(("%d piezas a la venta para ti · %s"):format(n, date("%H:%M")))
   if win then win.scanBtn:SetText("Buscar") end
   refresh()
 end
@@ -158,43 +157,63 @@ local function legacyPage()
   end
   local pages = math.ceil((total or 0) / 50)
   scan.page = scan.page + 1
-  setStatus(("Buscando… página %d de %d"):format(math.min(scan.page, math.max(pages, 1)), math.max(pages, 1)))
+  scan.seen = math.min(scan.page * 50, total or 0); scan.total = total
+  refresh()
   if scan.page < pages then C_Timer.After(0.2, legacyQuery) else finish() end
 end
 
--- API moderna: C_AuctionHouse, resultados agrupados por objeto
-local function modernStart()
-  local lv = level()
-  local cls = {}
-  for sub in pairs(WEAPON_OK) do cls[#cls + 1] = {classID = 2, subClassID = sub} end
-  for sub in pairs(ARMOR_OK) do cls[#cls + 1] = {classID = 4, subClassID = sub} end
-  scan.waiting = true
-  C_AuctionHouse.SendBrowseQuery({searchString = "", sorts = {}, filters = {}, itemClassFilters = cls,
-    minLevel = math.max(1, lv - BEHIND), maxLevel = lv + AHEAD})
-end
-local function modernResults()
-  if not scan or not scan.waiting then return end
+-- API moderna: C_AuctionHouse, resultados agrupados por objeto. No nos fiamos de sus filtros:
+-- pedimos lo que dé, filtramos aquí (clase, tipo y nivel) y si deja de llegar más, terminamos.
+local function modernProcess()
   local res = C_AuctionHouse.GetBrowseResults() or {}
-  setStatus(("Buscando… %d objetos"):format(#res))
-  if not C_AuctionHouse.HasFullBrowseResults() then C_AuctionHouse.RequestMoreBrowseResults() return end
-  scan.waiting = false
   for _, r in ipairs(res) do
     local k = r.itemKey
-    local link = ("item:%d::::::%d"):format(k.itemID, k.itemSuffix or 0)
-    local _, full, _, _, minLvl = GetItemInfo(link)
-    addFound(full or link, r.minPrice, minLvl)
+    if k and k.itemID then
+      local link = ("item:%d::::::%d"):format(k.itemID, k.itemSuffix or 0)
+      local _, full, _, _, minLvl = GetItemInfo(link)
+      addFound(full or link, r.minPrice, minLvl)
+    end
   end
-  finish()
+  scan.seen = #res
+end
+local function watchdog()
+  C_Timer.After(3, function()
+    if scan and scan.mode == "modern" then
+      if GetTime() - (scan.last or 0) >= 2.5 then modernProcess(); finish() else watchdog() end
+    end
+  end)
+end
+local function modernStart()
+  local lv = level()
+  local cls = {{classID = 2}, {classID = 4}}
+  scan.last = GetTime()
+  local ok = pcall(C_AuctionHouse.SendBrowseQuery, {searchString = "", sorts = {}, filters = {}, itemClassFilters = cls,
+    minLevel = math.max(1, lv - BEHIND), maxLevel = lv + AHEAD})
+  if not ok then pcall(C_AuctionHouse.SendBrowseQuery, {searchString = "", sorts = {}, filters = {}}) end
+  watchdog()
+end
+local function modernResults()
+  if not scan then return end
+  scan.last = GetTime()
+  local res = C_AuctionHouse.GetBrowseResults() or {}
+  scan.seen = #res
+  if refresh then refresh() end
+  if C_AuctionHouse.HasFullBrowseResults() then modernProcess(); finish()
+  else pcall(C_AuctionHouse.RequestMoreBrowseResults) end
 end
 
 local function startScan()
-  if scan then return end
+  if scan then -- «Parar»: nos quedamos con lo visto hasta ahora
+    if scan.mode == "modern" then modernProcess() end
+    finish() return
+  end
   local ah = AuctionFrame and AuctionFrame:IsShown()
   local modern = AuctionHouseFrame and AuctionHouseFrame:IsShown() and C_AuctionHouse and C_AuctionHouse.SendBrowseQuery
   if not ah and not modern then RT:Print("abre la casa de subastas primero.") return end
-  scan = {page = 0, found = {}}
-  if win then win.scanBtn:SetText("…") end
-  setStatus("Buscando…")
+  scan = {page = 0, found = {}, seen = 0}
+  if win then win.scanBtn:SetText("Parar") end
+  setStatus("")
+  refresh()
   if modern then scan.mode = "modern"; modernStart()
   else scan.mode = "legacy"; legacyQuery() end
 end
@@ -255,21 +274,35 @@ refresh = function()
   for _, r in ipairs(rows) do r:Hide() end
   for _, l in pairs(labels) do l:Hide() end
   local lv = level()
+  if scan then
+    local l = label(1, "Mirando la casa de subastas…")
+    l:ClearAllPoints(); l:SetPoint("TOPLEFT", 8, -10)
+    local l2 = label(2, ("|cff9a8a7a%d objetos vistos%s · %d le valen al druida|r"):format(scan.seen or 0,
+      scan.total and (" de " .. scan.total) or "", (function() local n = 0; for _ in pairs(scan.found) do n = n + 1 end; return n end)()))
+    l2:ClearAllPoints(); l2:SetPoint("TOPLEFT", 8, -30)
+    content:SetHeight(60); win.scroll.Update()
+    return
+  end
   win.sub:SetText(("Druida feral · nivel %d · valor = Str + Agi + AP/2"):format(lv))
   local list = CDB.results or {}
   -- agrupar por hueco
   local bySlot, pending = {}, 0
   for _, it in ipairs(list) do
     local st = readStats(it.link)
-    if not st then pending = pending + 1
+    if not st then
+      pending = pending + 1
+      local id = tonumber(it.link:match("item:(%d+)"))
+      if id and C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
     else
       local get = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
       local _, _, _, equipLoc = get(it.link)
       local sc = score(st)
       local g, slot = gain(equipLoc, sc)
       local name, _, q, _, minLvl, _, _, _, _, tex = GetItemInfo(it.link)
-      local req = minLvl or it.lvl or 0
-      if g and sc > 0 and (win.all or g > 0) then
+      local req = minLvl or it.lvl
+      if not req then pending = pending + 1; req = 0 end
+      local inRange = minLvl == nil or (req <= lv + AHEAD)
+      if g and sc > 0 and inRange and (win.all or g > 0) then
         bySlot[slot] = bySlot[slot] or {}
         table.insert(bySlot[slot], {link = it.link, price = it.price, st = st, sc = sc, g = g, req = req, name = name, q = q, tex = tex})
       end
@@ -313,12 +346,12 @@ refresh = function()
   end
   if ri == 0 then
     li = li + 1
-    local l = label(li, CDB.results and "No hay nada a la venta que mejore lo que llevas." or "Pulsa «Buscar» para mirar la casa de subastas.")
+    local l = label(li, CDB.results and ("No hay nada a la venta que mejore lo que llevas (" .. #(CDB.results) .. " piezas de druida miradas).") or "Pulsa «Buscar» para mirar la casa de subastas.")
     l:ClearAllPoints(); l:SetPoint("TOPLEFT", 6, -6)
   end
-  if pending > 0 then setStatus(("Cargando %d objetos del servidor…"):format(pending)) elseif not scan and CDB.at then
-    setStatus(("%d piezas · mirado a las %s%s"):format(#list, date("%H:%M", CDB.at), (CDB.level and CDB.level ~= lv) and (" (con nivel " .. CDB.level .. ")") or ""))
-  end
+  if pending > 0 then setStatus(("Cargando datos de %d piezas…"):format(pending)) elseif CDB.at then
+    setStatus(("Mirado a las %s%s"):format(date("%H:%M", CDB.at), (CDB.level and CDB.level ~= lv) and (" (con nivel " .. CDB.level .. ")") or ""))
+  else setStatus("") end
   content:SetHeight(-y + 4)
   win.scroll.Update()
 end
@@ -351,7 +384,7 @@ local function onAH()
   local ah = ahFrame(); if not ah then return end
   if not win then build() end
   win:ClearAllPoints()
-  win:SetPoint("TOPLEFT", ah, "TOPRIGHT", 4, 0)
+  win:SetPoint("TOPRIGHT", ah, "TOPLEFT", -4, 0) -- a la izquierda: a la derecha va la Despensa
   win:SetHeight(math.max(420, ah:GetHeight() or 560))
   win.auto = true
   win:Show()

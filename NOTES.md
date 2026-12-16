@@ -1,1 +1,4 @@
-- Nuevo módulo Twink (solo druida, por debajo de 60): al abrir la casa de subastas aparece al lado una ventana con las piezas que más mejoran al druida feral (Str + Agi + AP/2), por hueco, con su precio y el nivel al que se pueden llevar.
+- Twink: la búsqueda ya no se queda colgada; si la subasta deja de mandar resultados, termina con lo visto.
+- Twink: mientras busca lo dice claro (objetos vistos y cuántos le valen al druida) y el botón pasa a «Parar».
+- Twink: filtra aquí el tipo y el nivel, sin fiarse de los filtros de la subasta.
+- Twink: la ventana va a la izquierda de la subasta para no taparse con la Despensa.
