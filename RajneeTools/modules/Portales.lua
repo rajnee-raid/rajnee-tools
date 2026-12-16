@@ -199,6 +199,7 @@ local function portalButton(parent, name, h, big)
   return pb
 end
 -- un renglón de cliente: nombre · destino · estado · comercio · ✓ · ✗
+local lastTradeClick -- a quién le abriste el comercio con la moneda
 local function clientRow(parent, h, fs)
   local r = CreateFrame("Button", nil, parent); r:SetHeight(h)
   r.bg = r:CreateTexture(nil, "BACKGROUND"); r.bg:SetAllPoints()
@@ -234,7 +235,7 @@ local function clientRow(parent, h, fs)
   r.tr:SetScript("OnClick", function()
     if not r.q then return end
     local u = unitFor(r.q.short)
-    if u and InitiateTrade then InitiateTrade(u) else RT:Print(r.q.short .. " aún no está en tu grupo o no está cerca.") end
+    if u and InitiateTrade then lastTradeClick = r.q.short; InitiateTrade(u) else RT:Print(r.q.short .. " aún no está en tu grupo o no está cerca.") end
   end)
   return r
 end
@@ -281,7 +282,7 @@ end
 -- Ventanita (aparece sola en la capital)
 -------------------------------------------------------------------------------
 local mini, toggle
-local MINI_W, ROW_H, MAXROWS, STRIP_H = 300, 32, 6, 30
+local MINI_W, ROW_H, MAXROWS, STRIP_H = 330, 38, 6, 32
 local function buildMini()
   mini = CreateFrame("Frame", "RajneePortalesMini", UIParent)
   mini:SetWidth(MINI_W); mini:SetFrameStrata("MEDIUM"); mini:SetClampedToScreen(true); mini:SetMovable(true)
@@ -320,7 +321,7 @@ local function buildMini()
   -- renglones
   mini.rows = {}
   for i = 1, MAXROWS do
-    local r = clientRow(mini, ROW_H, 11)
+    local r = clientRow(mini, ROW_H, 13)
     r:SetPoint("TOPLEFT", 3, -58 - STRIP_H - (i - 1) * (ROW_H + 1)); r:SetPoint("RIGHT", mini, "RIGHT", -3, 0)
     r:Hide(); mini.rows[i] = r
   end
@@ -481,15 +482,51 @@ SlashCmdList.RAJNEEPORT = toggle
 -------------------------------------------------------------------------------
 -- Eventos
 -------------------------------------------------------------------------------
-local tradeWith, tradeMoney = nil, 0
-RT._portTrade = function(n, m) tradeWith, tradeMoney = n, m or 0; local q = find(n); if q then remove(q, true) end; return #queue end
+local tradeWith, tradeMoney, tradePending = nil, 0, false
+-- nombre de con quién comercias: se intenta en cada evento del trade (en algunos clientes aún no está en TRADE_SHOW)
+local function grabTradeName()
+  local n = UnitName and UnitName("NPC")
+  if not n or n == "" then n = TradeFrameRecipientNameText and TradeFrameRecipientNameText:GetText() end
+  if n and n ~= "" and n ~= UNKNOWNOBJECT then tradeWith = n end
+end
+-- ¿a quién de la cola corresponde este trade?
+local function tradeTarget()
+  if tradeWith then
+    local q = find(tradeWith)
+    if q then return q end
+    local low = shortName(tradeWith):lower()
+    for _, x in ipairs(queue) do if x.short:lower() == low then return x end end
+  end
+  if lastTradeClick then local q = find(lastTradeClick); if q then return q end end
+  -- si solo hay una persona de la cola en tu grupo, es ella
+  local only
+  for _, x in ipairs(queue) do if unitFor(x.short) then if only then only = false; break end; only = x end end
+  return only or nil
+end
+local function tradeDone()
+  if tradeMoney and tradeMoney > 0 then
+    local d = day(); d.money = d.money + tradeMoney
+    if CDB.session then CDB.session.money = CDB.session.money + tradeMoney end
+  end
+  local q = tradeTarget()
+  if q then remove(q, true)
+  elseif tradeMoney and tradeMoney > 0 and #queue > 0 then
+    RT:Print(("trade con %s completado, pero no sé quién de la cola es: márcalo con el tick."):format(tradeWith or "?"))
+  end
+  tradeMoney, tradeWith, lastTradeClick = 0, nil, nil
+  refresh()
+end
+RT._portTrade = function(n, m) tradeWith, tradeMoney = n, m or 0; tradeDone(); return #queue end
 local ev = CreateFrame("Frame")
 for _, e in ipairs({"CHAT_MSG_CHANNEL", "CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_WHISPER", "GROUP_ROSTER_UPDATE",
-  "TRADE_SHOW", "TRADE_MONEY_CHANGED", "TRADE_ACCEPT_UPDATE", "UI_INFO_MESSAGE", "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED"}) do
+  "TRADE_SHOW", "TRADE_MONEY_CHANGED", "TRADE_ACCEPT_UPDATE", "TRADE_PLAYER_ITEM_CHANGED", "TRADE_TARGET_ITEM_CHANGED", "TRADE_CLOSED", "CHAT_MSG_SYSTEM", "UI_INFO_MESSAGE", "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED"}) do
   pcall(ev.RegisterEvent, ev, e)
 end
 ev:SetScript("OnEvent", function(_, e, ...)
-  if e:find("^CHAT_MSG") then
+  if e == "CHAT_MSG_SYSTEM" then
+    local text = ...
+    if text == ERR_TRADE_COMPLETE and tradePending then tradePending = false; tradeDone() end
+  elseif e:find("^CHAT_MSG") then
     local msg, author = ...
     local chan
     if e == "CHAT_MSG_CHANNEL" then local idx = select(8, ...); chan = "/" .. (idx or "?")
@@ -499,22 +536,16 @@ ev:SetScript("OnEvent", function(_, e, ...)
     for _, q in ipairs(queue) do if unitFor(q.short) then q.status = "en grupo" end end
     refresh()
   elseif e == "TRADE_SHOW" then
-    tradeWith = UnitName("NPC") or (TradeFrameRecipientNameText and TradeFrameRecipientNameText:GetText()); tradeMoney = 0
-  elseif e == "TRADE_MONEY_CHANGED" or e == "TRADE_ACCEPT_UPDATE" then
-    tradeMoney = GetTargetTradeMoney and GetTargetTradeMoney() or tradeMoney
+    tradeWith, tradeMoney, tradePending = nil, 0, true; grabTradeName()
+  elseif e == "TRADE_MONEY_CHANGED" or e == "TRADE_ACCEPT_UPDATE" or e == "TRADE_PLAYER_ITEM_CHANGED" or e == "TRADE_TARGET_ITEM_CHANGED" then
+    grabTradeName()
+    local m = GetTargetTradeMoney and GetTargetTradeMoney()
+    if m then tradeMoney = m end
+  elseif e == "TRADE_CLOSED" then
+    grabTradeName()
   elseif e == "UI_INFO_MESSAGE" then
     local _, text = ...
-    if text == ERR_TRADE_COMPLETE then
-      if tradeMoney and tradeMoney > 0 then
-        local d = day(); d.money = d.money + tradeMoney
-        if CDB.session then CDB.session.money = CDB.session.money + tradeMoney end
-      end
-      -- trade completado con alguien de la cola = ✓ automático
-      local q = tradeWith and find(tradeWith)
-      if q then remove(q, true) end
-      tradeMoney, tradeWith = 0, nil
-      refresh()
-    end
+    if text == ERR_TRADE_COMPLETE and tradePending then tradePending = false; tradeDone() end
   else
     C_Timer.After(1, updateMini)
   end

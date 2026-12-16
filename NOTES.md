@@ -1,2 +1,3 @@
-- Portales: la ventanita tiene una franja de sesión con tres casillas: tiempo, recaudado y por hora.
-- Portales: la barra de arriba solo dice si escucha el chat; con la escucha apagada la sesión sigue contando trades.
+- Portales: el tick automático al completar un trade es más fiable (lee el nombre en cada paso del trade, usa a quién le abriste el comercio y, si solo hay una persona de la cola en tu grupo, es ella).
+- Portales: si no sabe de quién era el trade, te lo dice en el chat.
+- Portales: ventanita algo más grande y con letra mayor.
