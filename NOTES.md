@@ -1,3 +1,2 @@
-- Twink: la lista se va llenando mientras busca (ya no hay que esperar a que acabe).
-- Twink: termina sola cuando no llegan objetos nuevos en 3 s, o como mucho a los 45 s.
-- Twink: la ventana vuelve a la derecha de la subasta.
+- Twink: busca como lo harías a mano, una búsqueda por hueco (armas, pecho, piernas, cabeza… anillos, abalorios), con el filtro de categoría de la propia subasta. Mucho más rápido y ya no depende de mirar la subasta entera.
+- Twink: /twink debug para ver en el chat qué contesta la subasta en cada búsqueda.

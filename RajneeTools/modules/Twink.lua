@@ -103,6 +103,11 @@ local function gain(equipLoc, sc)
   return sc - equippedScore(sl[1]), sl[1]
 end
 
+-- igual que gain, pero sabiendo solo el hueco (de qué búsqueda salió)
+local function gainSlot(slot, sc)
+  if slot == 11 or slot == 13 then return sc - math.min(equippedScore(slot), equippedScore(slot + 1)), slot end
+  return sc - equippedScore(slot), slot
+end
 local function usable(link)
   local get = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
   local _, _, _, equipLoc, _, classID, subID = get(link)
@@ -112,118 +117,134 @@ local function usable(link)
 end
 
 -------------------------------------------------------------------------------
--- Escaneo de la casa de subastas (API antigua y moderna)
+-- Escaneo de la casa de subastas: como lo harías a mano, una búsqueda por hueco
+-- (Armor › Leather + Cloth › Chest, Armor › Miscellaneous › Neck…, Weapons › bastones y mazas…)
 -------------------------------------------------------------------------------
-local scan -- {mode, page, found = {key -> {link, price, lvl}}, done}
+local function F(classID, subClassID, inv) return {classID = classID, subClassID = subClassID, inventoryType = inv} end
+local function both(inv) return {F(4, 1, inv), F(4, 2, inv)} end -- tela y cuero
+local QUERIES = {
+  {slot = 16, name = "Armas", filters = {F(2, 10), F(2, 5), F(2, 4), F(2, 15), F(2, 13)}},
+  {slot = 5, name = "Pecho", filters = {F(4, 1, 5), F(4, 2, 5), F(4, 1, 20), F(4, 2, 20)}},
+  {slot = 7, name = "Piernas", filters = both(7)},
+  {slot = 1, name = "Cabeza", filters = both(1)},
+  {slot = 3, name = "Hombros", filters = both(3)},
+  {slot = 10, name = "Manos", filters = both(10)},
+  {slot = 8, name = "Pies", filters = both(8)},
+  {slot = 6, name = "Cintura", filters = both(6)},
+  {slot = 9, name = "Muñecas", filters = both(9)},
+  {slot = 15, name = "Capa", filters = {F(4, 1, 16)}},
+  {slot = 2, name = "Cuello", filters = {F(4, 0, 2)}},
+  {slot = 11, name = "Anillos", filters = {F(4, 0, 11)}},
+  {slot = 13, name = "Abalorios", filters = {F(4, 0, 12)}},
+  {slot = 17, name = "Mano izquierda", filters = {F(4, 0, 23)}},
+}
+
+local scan -- {mode, qi, page, found = {key -> {link, price, lvl, slot}}, seen}
 local win, refresh
 local function setStatus(t) if win then win.status:SetText(t) end end
+local function dbg(t) if CDB and CDB.debug then RT:Print("|cff9a8a7atwink:|r " .. t) end end
 
-local function addFound(link, price, lvl)
+local function addFound(link, price, lvl, slot)
   if not link or not price or price <= 0 then return end
-  if not usable(link) then return end
   -- misma pieza = mismo objeto y mismo sufijo («of the Monkey»…), sin el id único de cada copia
   local id, suf = link:match("item:(%d+):[^:]*:[^:]*:[^:]*:[^:]*:[^:]*:([^:|]*)")
   local key = id and (id .. ":" .. (suf or "")) or link
   local cur = scan.found[key]
-  if not cur or price < cur.price then scan.found[key] = {link = link, price = price, lvl = lvl} end
+  if not cur or price < cur.price then scan.found[key] = {link = link, price = price, lvl = lvl, slot = slot} end
 end
-
-local function finish()
-  local list = {}
-  for _, v in pairs(scan.found) do list[#list + 1] = v end
-  CDB.results = list; CDB.at = time(); CDB.level = level()
-  local n = #list
-  scan = nil
-  if win then win.scanBtn:SetText("Buscar") end
-  refresh()
-end
-
--- API antigua: AuctionFrame + QueryAuctionItems, páginas de 50
-local function legacyQuery()
-  if not scan then return end
-  if CanSendAuctionQuery and not CanSendAuctionQuery() then C_Timer.After(0.3, legacyQuery) return end
-  local lv = level()
-  scan.waiting = true
-  QueryAuctionItems("", math.max(1, lv - BEHIND), lv + AHEAD, scan.page, false, 0, false, false, scan.filter)
-end
-local function legacyPage()
-  if not scan or not scan.waiting then return end
-  scan.waiting = false
-  local batch, total = GetNumAuctionItems("list")
-  for i = 1, batch or 0 do
-    local _, _, count, _, _, lvl, _, _, _, buyout = GetAuctionItemInfo("list", i)
-    local link = GetAuctionItemLink("list", i)
-    if buyout and buyout > 0 then addFound(link, buyout / math.max(1, count or 1), lvl) end
-  end
-  local pages = math.ceil((total or 0) / 50)
-  scan.page = scan.page + 1
-  scan.seen = math.min(scan.page * 50, total or 0); scan.total = total
-  local list = {}; for _, v in pairs(scan.found) do list[#list + 1] = v end; CDB.results = list
-  refresh()
-  if scan.page < pages then C_Timer.After(0.2, legacyQuery) else finish() end
-end
-
--- API moderna: C_AuctionHouse, resultados agrupados por objeto. No nos fiamos de sus filtros:
--- pedimos lo que dé, filtramos aquí (clase, tipo y nivel) y si deja de llegar más, terminamos.
-local function modernProcess()
-  local res = C_AuctionHouse.GetBrowseResults() or {}
-  for i = (scan.idx or 0) + 1, #res do
-    local r = res[i]
-    local k = r.itemKey
-    if k and k.itemID then
-      local link = ("item:%d::::::%d"):format(k.itemID, k.itemSuffix or 0)
-      local _, full, _, _, minLvl = GetItemInfo(link)
-      addFound(full or link, r.minPrice, minLvl)
-    end
-  end
-  scan.idx = #res
-  scan.seen = #res
-  -- lo encontrado se ve ya en la lista, sin esperar a que acabe
+local function publish()
   local list = {}
   for _, v in pairs(scan.found) do list[#list + 1] = v end
   CDB.results = list
 end
-local function watchdog()
-  C_Timer.After(3, function()
-    if scan and scan.mode == "modern" then
-      -- sin objetos nuevos en 3 s, o más de 45 s buscando: se acabó
-      if GetTime() - (scan.last or 0) >= 2.5 or GetTime() - scan.start > 45 then modernProcess(); finish() else watchdog() end
-    end
-  end)
+
+local nextQuery
+local function finish()
+  publish(); CDB.at = time(); CDB.level = level()
+  dbg(("fin: %d piezas"):format(#CDB.results))
+  scan = nil
+  if win then win.scanBtn:SetText("Buscar") end
+  refresh()
 end
-local function modernStart()
-  local lv = level()
-  local cls = {{classID = 2}, {classID = 4}}
-  scan.last, scan.start = GetTime(), GetTime()
-  local ok = pcall(C_AuctionHouse.SendBrowseQuery, {searchString = "", sorts = {}, filters = {}, itemClassFilters = cls,
-    minLevel = math.max(1, lv - BEHIND), maxLevel = lv + AHEAD})
-  if not ok then pcall(C_AuctionHouse.SendBrowseQuery, {searchString = "", sorts = {}, filters = {}}) end
-  watchdog()
+local function advance()
+  publish()
+  scan.qi = scan.qi + 1; scan.page = 0; scan.idx = 0
+  if scan.qi > #QUERIES then finish() else refresh(); C_Timer.After(0.25, nextQuery) end
+end
+
+-- API antigua (AuctionFrame): QueryAuctionItems con el filtro de la categoría, páginas de 50
+local function legacyPage()
+  if not scan or not scan.waiting then return end
+  scan.waiting = false
+  local q = QUERIES[scan.qi]
+  local batch, total = GetNumAuctionItems("list")
+  for i = 1, batch or 0 do
+    local _, _, count, _, _, lvl, _, _, _, buyout = GetAuctionItemInfo("list", i)
+    local link = GetAuctionItemLink("list", i)
+    if buyout and buyout > 0 then addFound(link, buyout / math.max(1, count or 1), lvl, q.slot) end
+  end
+  scan.seen = scan.seen + (batch or 0)
+  dbg(("%s pág. %d: %d de %d"):format(q.name, scan.page, batch or 0, total or 0))
+  scan.page = scan.page + 1
+  if scan.page < math.ceil((total or 0) / 50) and scan.page < 10 then publish(); refresh(); C_Timer.After(0.2, nextQuery)
+  else advance() end
+end
+
+-- API moderna (AuctionHouseFrame): SendBrowseQuery con el filtro de la categoría
+local function modernProcess()
+  local q = QUERIES[scan.qi]
+  local res = C_AuctionHouse.GetBrowseResults() or {}
+  for i = (scan.idx or 0) + 1, #res do
+    local k = res[i].itemKey
+    if k and k.itemID then
+      local link = ("item:%d::::::%d"):format(k.itemID, k.itemSuffix or 0)
+      local _, full, _, _, minLvl = GetItemInfo(link)
+      addFound(full or link, res[i].minPrice, minLvl, q.slot)
+    end
+  end
+  scan.seen = scan.seen + (#res - (scan.idx or 0))
+  scan.idx = #res
+  return #res
 end
 local function modernResults()
+  if not scan or not scan.waiting then return end
+  scan.last = GetTime()
+  local n = modernProcess()
+  local full = C_AuctionHouse.HasFullBrowseResults and C_AuctionHouse.HasFullBrowseResults()
+  dbg(("%s: %d resultados%s"):format(QUERIES[scan.qi].name, n, full and "" or " (hay más)"))
+  if full or n >= 500 then scan.waiting = false; advance()
+  else publish(); refresh(); pcall(C_AuctionHouse.RequestMoreBrowseResults) end
+end
+
+nextQuery = function()
   if not scan then return end
-  local res = C_AuctionHouse.GetBrowseResults() or {}
-  if #res > (scan.idx or 0) then scan.last = GetTime() end -- solo cuenta como progreso si llegan objetos nuevos
-  modernProcess()
+  local q = QUERIES[scan.qi]
+  local lv = level()
+  local lo, hi = math.max(1, lv - BEHIND), lv + AHEAD
+  if scan.mode == "legacy" then
+    if CanSendAuctionQuery and not CanSendAuctionQuery() then C_Timer.After(0.3, nextQuery) return end
+    scan.waiting = true
+    QueryAuctionItems("", lo, hi, scan.page, false, 0, false, false, q.filters)
+  else
+    scan.waiting = true; scan.last = GetTime()
+    local qi = scan.qi
+    local ok, err = pcall(C_AuctionHouse.SendBrowseQuery, {searchString = "", sorts = {}, filters = {}, itemClassFilters = q.filters, minLevel = lo, maxLevel = hi})
+    if not ok then dbg("SendBrowseQuery: " .. tostring(err)) end
+    -- si no contesta en 5 s, a la siguiente
+    C_Timer.After(5, function() if scan and scan.qi == qi and scan.waiting and GetTime() - scan.last >= 4.5 then scan.waiting = false; dbg(q.name .. ": sin respuesta"); advance() end end)
+  end
   if refresh then refresh() end
-  if C_AuctionHouse.HasFullBrowseResults() then modernProcess(); finish()
-  else pcall(C_AuctionHouse.RequestMoreBrowseResults) end
 end
 
 local function startScan()
-  if scan then -- «Parar»: nos quedamos con lo visto hasta ahora
-    if scan.mode == "modern" then modernProcess() end
-    finish() return
-  end
-  local ah = AuctionFrame and AuctionFrame:IsShown()
+  if scan then finish() return end -- «Parar»: te quedas con lo visto
+  local legacy = AuctionFrame and AuctionFrame:IsShown() and QueryAuctionItems
   local modern = AuctionHouseFrame and AuctionHouseFrame:IsShown() and C_AuctionHouse and C_AuctionHouse.SendBrowseQuery
-  if not ah and not modern then RT:Print("abre la casa de subastas primero.") return end
-  scan = {page = 0, found = {}, seen = 0}
+  if not legacy and not modern then RT:Print("abre la casa de subastas primero.") return end
+  scan = {mode = modern and "modern" or "legacy", qi = 1, page = 0, idx = 0, seen = 0, found = {}}
+  dbg("modo " .. scan.mode)
   if win then win.scanBtn:SetText("Parar") end
-  setStatus("")
-  refresh()
-  if modern then scan.mode = "modern"; modernStart()
-  else scan.mode = "legacy"; legacyQuery() end
+  nextQuery()
 end
 
 -------------------------------------------------------------------------------
@@ -297,6 +318,7 @@ refresh = function()
       local _, _, _, equipLoc = get(it.link)
       local sc = score(st)
       local g, slot = gain(equipLoc, sc)
+      if not g and it.slot then g, slot = gainSlot(it.slot, sc) end
       local name, _, q, _, minLvl, _, _, _, _, tex = GetItemInfo(it.link)
       local req = minLvl or it.lvl
       if not req then pending = pending + 1; req = 0 end
@@ -350,7 +372,7 @@ refresh = function()
   end
   if scan then
     local n = 0; for _ in pairs(scan.found) do n = n + 1 end
-    setStatus(("|cffe0c060Buscando…|r %d vistos · %d de druida"):format(scan.seen or 0, n))
+    setStatus(("|cffe0c060Buscando %s|r (%d/%d) · %d piezas"):format(QUERIES[scan.qi] and QUERIES[scan.qi].name or "", math.min(scan.qi, #QUERIES), #QUERIES, n))
   elseif pending > 0 then setStatus(("Cargando datos de %d piezas…"):format(pending)) elseif CDB.at then
     setStatus(("Mirado a las %s%s"):format(date("%H:%M", CDB.at), (CDB.level and CDB.level ~= lv) and (" (con nivel " .. CDB.level .. ")") or ""))
   else setStatus("") end
@@ -416,7 +438,10 @@ end)
 
 SLASH_RAJNEETWINK1 = "/twink"
 SlashCmdList.RAJNEETWINK = function(msg)
-  if (msg or ""):lower() == "buscar" then startScan() else toggle() end
+  msg = (msg or ""):lower()
+  if msg == "buscar" then startScan()
+  elseif msg == "debug" then CDB.debug = not CDB.debug; RT:Print("twink debug " .. (CDB.debug and "on" or "off"))
+  else toggle() end
 end
 
 RajneeCharDB = RajneeCharDB or {}
