@@ -1,1 +1,1 @@
-- Nuevo módulo Oro: barra encima de la AH y del buzón con lo que tienes, lo que tendrás al cobrar lo vendido y lo que tendrías si se vende todo lo puesto (ya sin el 5 %). Desglose al pasar el ratón y /oro en el chat.
+- Oro: /oro debug enseña de dónde sale cada cifra (cartas con dinero y cada subasta tuya con estado, cantidad y precios). /oro reset borra lo apuntado.

@@ -160,7 +160,28 @@ ev:SetScript("OnEvent", function(_, e)
 end)
 
 SLASH_RAJNEEORO1 = "/oro"
-SlashCmdList.RAJNEEORO = function()
+local function debug()
+  RT:Print(("correo: %s en %d cartas (%s)"):format(UI.Money(CDB.mail or 0, 11), GetInboxNumItems and GetInboxNumItems() or -1, ago(CDB.mailAt)))
+  if GetInboxNumItems and (GetInboxNumItems() or 0) > 0 then
+    for i = 1, GetInboxNumItems() do
+      local _, _, sender, subject, money, cod = GetInboxHeaderInfo(i)
+      if (money or 0) > 0 then print(("  carta %d: %s · %s · dinero %s · COD %s"):format(i, tostring(sender), tostring(subject), UI.Money(money, 10), tostring(cod))) end
+    end
+  end
+  if C_AuctionHouse and C_AuctionHouse.GetOwnedAuctions then
+    local list = C_AuctionHouse.GetOwnedAuctions() or {}
+    RT:Print(("subastas propias (API nueva): %d"):format(#list))
+    for i, a in ipairs(list) do
+      if i > 40 then break end
+      print(("  %d: %s · estado %s · cantidad %s · compra %s · puja %s"):format(i, tostring(a.itemLink or (a.itemKey and a.itemKey.itemID)), tostring(a.status), tostring(a.quantity),
+        a.buyoutAmount and UI.Money(a.buyoutAmount, 10) or "nil", a.bidAmount and UI.Money(a.bidAmount, 10) or "nil"))
+    end
+  end
+  RT:Print(("vendido apuntado: %d entradas · a la venta %s (%s)"):format(#(CDB.sold or {}), UI.Money(CDB.active or 0, 11), ago(CDB.ahAt)))
+end
+SlashCmdList.RAJNEEORO = function(msg)
+  if msg == "debug" then debug() return end
+  if msg == "reset" then wipe(CDB); RT:Print("datos de oro borrados: abre el buzón y la AH para volver a apuntarlos.") return end
   local bag, mail, sold, active, cobrar, todo = totals()
   RT:Print(("tienes %s · al cobrar lo vendido %s · si se vende todo %s"):format(UI.Money(bag, 12), UI.Money(cobrar, 12), UI.Money(todo, 12)))
   RT:Print(("correo %s (%s) · vendido sin llegar %s · a la venta %s (%s)"):format(UI.Money(mail, 11), ago(CDB.mailAt), UI.Money(sold, 11), UI.Money(active, 11), ago(CDB.ahAt)))
