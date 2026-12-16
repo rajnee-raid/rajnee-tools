@@ -74,6 +74,15 @@ RT:RegisterModule({
 })
 
 RT:RegisterModule({
+  key = "portales", embed = true, private = true, name = "Portales", icon = "Interface\\Icons\\Spell_Arcane_PortalUndercity",
+  tagline = "Vender portales y agua en las capitales",
+  desc = "En Orgrimmar, Undercity y Thunder Bluff escucha el chat: cuando alguien que no es mago pide portal o agua, lo invita al grupo al momento y lo pone en la cola con su destino. El botón grande ya lleva el portal del siguiente cliente (un clic tuyo lo lanza). Cuando lanzas el portal, lo saca del grupo a los 15 s. Anuncio personalizable que se envía al canal que elijas con un clic, y ganancias del día por comercio.",
+  cmds = {{"/portales", "Abrir o cerrar la ventana"}},
+  note = "Sin susurros automáticos. Si no dijo el destino, elígelo con los botones de debajo del portal. Clic derecho en un cliente lo quita; Shift+clic derecho, no volver a invitarle.",
+  actions = function() return {{type = "button", label = "Abrir", fn = function() if RT.Portales then RT:OpenHere("RajneePortalesFrame", RT.Portales.toggle) end end}} end,
+})
+
+RT:RegisterModule({
   key = "buffs", embed = true, name = "Recordatorios", icon = "Interface\\Icons\\INV_Potion_97",
   tagline = "Los consumibles de banda que te faltan, a un clic",
   desc = "Añade tus consumibles (frascos, elixires, comida, aceites…). Fuera de combate y en banda (o donde elijas) aparece una barra con los iconos de los que no llevas puestos; clic en uno y lo usas. Si no te queda ninguno sale en gris. Debajo de cada icono, lo que hace («+400 HP»), que puedes cambiar. En combate la barra se esconde sola.",

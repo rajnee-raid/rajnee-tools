@@ -1,1 +1,1 @@
-- Recordatorios: los frascos piden confirmación (primer clic: «¿Seguro? Clic otra vez»; segundo clic en 4 s lo usa).
+- Nuevo módulo Portales (/portales): en Orgrimmar, Undercity y Thunder Bluff invita al momento a quien pida portal o agua en el chat (si no es mago), cola con destino, botón con el portal preparado, saca del grupo tras el portal, anuncio personalizable con un clic al canal que elijas y ganancias del día.
