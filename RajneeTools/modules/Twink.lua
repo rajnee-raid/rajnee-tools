@@ -12,7 +12,7 @@ local function GetItemInfo(x) local f = (C_Item and C_Item.GetItemInfo) or _G.Ge
 local AHEAD = 5      -- niveles por delante que también enseña
 local BEHIND = 6     -- y por detrás
 local PER_SLOT = 3
-local W = 440
+local W = 520
 
 local WEIGHTS = {STR = 1, AGI = 1, AP = 0.5}
 local STAT_KEYS = {
@@ -451,6 +451,11 @@ refresh = function()
     if t then
       -- primero lo que más mejora; a igualdad, lo que antes puedes llevar y lo más barato
       table.sort(t, function(a, b)
+        if CDB.byValue and a.g > 0 and b.g > 0 then
+          -- lo que cuesta cada punto de mejora: lo más barato por punto primero
+          local x, y = a.price / a.g, b.price / b.g
+          if x ~= y then return x < y end
+        end
         if a.g ~= b.g then return a.g > b.g end
         if (a.req <= lv) ~= (b.req <= lv) then return a.req <= lv end
         return a.price < b.price
@@ -473,7 +478,8 @@ refresh = function()
         r.stats:SetText(statText(e.st) .. (when ~= "" and ("   " .. when) or ""))
         r.price:SetText(UI.Money(e.price, 11))
         local gs = (e.g % 1 == 0) and ("%d"):format(e.g) or ("%.1f"):format(e.g)
-        r.gain:SetText(e.g > 0 and ("+" .. gs) or ("|cff9a8a7a" .. gs .. "|r"))
+        local per = e.g > 0 and ("|cff9a8a7a" .. UI.Money(e.price / e.g, 9):gsub("|cffffffff", "|cffb8a890") .. " /punto|r   ") or ""
+        r.gain:SetText(per .. (e.g > 0 and ("+" .. gs) or ("|cff9a8a7a" .. gs .. "|r")))
         if e.req <= lv then r.lvl:SetText("|cff9fe08aya|r")
         else r.lvl:SetText(("|cffe0c060nivel %d|r"):format(e.req)) end
         r:Show()
@@ -507,7 +513,10 @@ local function build()
   win.scanBtn.tip = "La lista ya sale con lo que Auctionator ha visto. «Buscar» (con la AH abierta) lo actualiza con lo que hay ahora mismo: mira en la casa de subastas todas las armas y armaduras que puede llevar un druida, desde " .. BEHIND .. " niveles por debajo hasta " .. AHEAD .. " por encima del tuyo."
   win.allBtn = UI.Button(top, "Solo mejoras", 96, 20, 10); win.allBtn:SetPoint("LEFT", win.scanBtn, "RIGHT", 6, 0)
   win.allBtn:SetScript("OnClick", function() win.all = not win.all; win.allBtn:SetText(win.all and "Todo" or "Solo mejoras"); refresh() end)
-  win.status = UI.Text(top, 10, false, C.dim); win.status:SetPoint("LEFT", win.allBtn, "RIGHT", 8, 0); win.status:SetPoint("RIGHT", -8, 0); win.status:SetJustifyH("LEFT")
+  win.sortBtn = UI.Button(top, CDB.byValue and "Orden: oro por punto" or "Orden: mejora", 124, 20, 10); win.sortBtn:SetPoint("LEFT", win.allBtn, "RIGHT", 6, 0)
+  win.sortBtn:SetScript("OnClick", function() CDB.byValue = not CDB.byValue; win.sortBtn:SetText(CDB.byValue and "Orden: oro por punto" or "Orden: mejora"); refresh() end)
+  win.sortBtn.tip = "Mejora: primero lo que más sube tu valor feral.\nOro por punto: primero lo que menos cuesta por cada punto que mejora (33g por +8 = 4g por punto)."
+  win.status = UI.Text(top, 10, false, C.dim); win.status:SetPoint("LEFT", win.sortBtn, "RIGHT", 8, 0); win.status:SetPoint("RIGHT", -8, 0); win.status:SetJustifyH("LEFT")
   win.scroll = UI.Scroll(body)
   win.scroll:SetPoint("TOPLEFT", 4, -32); win.scroll:SetPoint("BOTTOMRIGHT", -4, 26)
   content = win.scroll.child; content:SetWidth(W - 16)

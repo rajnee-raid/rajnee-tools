@@ -1,2 +1,1 @@
-- Portales: ya no hace caso al /2 (Trade).
-- Twink con el mago: botón con el gato al lado de la pestaña Despensa en la AH. Abre Twink para tu druida con el equipo y el nivel que tenía la última vez que entraste con él.
+- Twink: botón «Orden: mejora / oro por punto». Cada pieza muestra cuánto cuesta cada punto de mejora (33g por +8 = 4g por punto). Sigue agrupado por hueco.
