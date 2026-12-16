@@ -38,8 +38,27 @@ local SLOT_NAME = {"Cabeza", "Cuello", "Hombros", nil, "Pecho", "Cintura", "Pier
 local SLOT_ORDER = {16, 17, 1, 2, 3, 15, 5, 9, 10, 6, 7, 8, 11, 13, 18}
 
 local function isDruid() local _, c = UnitClass("player"); return c == "DRUID" end
-local function level() return UnitLevel("player") or 1 end
+-- con el druida se mira lo que lleva puesto; con otro personaje (el mago), la foto guardada del druida
+local function druidSnap()
+  local A = RajneeToolsDB and RajneeToolsDB.twinkDruid
+  return A
+end
+local function saveSnap()
+  if not isDruid() then return end
+  RajneeToolsDB = RajneeToolsDB or {}
+  local g = {}
+  for s = 1, 18 do g[s] = GetInventoryItemLink("player", s) end
+  RajneeToolsDB.twinkDruid = {name = UnitName("player"), level = UnitLevel("player") or 1, gear = g, at = time()}
+end
+local function level()
+  if isDruid() then return UnitLevel("player") or 1 end
+  local d = druidSnap(); return d and d.level or 1
+end
 local function active() return isDruid() and level() < 60 end
+local function slotLink(slot)
+  if isDruid() then return GetInventoryItemLink("player", slot) end
+  local d = druidSnap(); return d and d.gear and d.gear[slot]
+end
 
 -------------------------------------------------------------------------------
 -- Estadísticas y valor feral
@@ -90,7 +109,7 @@ local function statText(st)
   return #t > 0 and table.concat(t, "  ") or "|cff776a5csin Str/Agi|r"
 end
 local function equippedScore(slot)
-  local link = GetInventoryItemLink("player", slot)
+  local link = slotLink(slot)
   if not link then return 0, nil end
   return score(readStats(link)), link
 end
@@ -390,7 +409,8 @@ refresh = function()
   for _, r in ipairs(rows) do r:Hide() end
   for _, l in pairs(labels) do l:Hide() end
   local lv = level()
-  win.sub:SetText(("Druida feral · nivel %d · valor = Str + Agi + AP/2"):format(lv))
+  local who = isDruid() and "Druida feral" or ("Para tu druida" .. (druidSnap() and druidSnap().name and (" " .. druidSnap().name) or ""))
+  win.sub:SetText(("%s · nivel %d · valor = Str + Agi + AP/2"):format(who, lv))
   -- lo escaneado ahora manda; lo demás, de la base de Auctionator
   local list, seenKey = {}, {}
   local function key(l) local id, suf = l:match("item:(%d+):?[^:]*:?[^:]*:?[^:]*:?[^:]*:?[^:]*:?([^:|]*)"); return (id or l) .. ":" .. (suf or "") end
@@ -512,19 +532,56 @@ local function onAH()
 end
 
 local function toggle()
-  if not isDruid() then RT:Print("Twink es para el druida.") return end
+  if not isDruid() and not druidSnap() then RT:Print("entra una vez con el druida para que Twink sepa qué lleva puesto.") return end
   if not win then build() end
-  if win:IsShown() then win:Hide() else win:Show() end
+  if win:IsShown() then win:Hide() else
+    local ah = ahFrame()
+    if ah then win:ClearAllPoints(); win:SetPoint("TOPLEFT", ah, "TOPRIGHT", 4, 0); win:SetHeight(math.max(420, ah:GetHeight() or 560)); win.auto = true end
+    win:Show()
+  end
+end
+
+-- patita al lado de la pestaña Despensa de la subasta (con cualquier personaje que no sea el druida)
+local paw
+local function makePaw()
+  if isDruid() or not druidSnap() then if paw then paw:Hide() end return end
+  local ah = ahFrame(); if not ah then return end
+  if not paw then
+    paw = CreateFrame("Button", nil, ah)
+    paw:SetSize(28, 28)
+    UI.Solid(paw, "BACKGROUND", C.bg, 0.96):SetAllPoints(); UI.Border(paw, C.line)
+    paw.ic = UI.Icon(paw, 22); paw.ic:SetPoint("CENTER"); paw.ic:SetIcon("Interface\\Icons\\Ability_Druid_CatForm")
+    local hl = paw:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 1, 1, 0.08)
+    paw:SetScript("OnClick", toggle)
+    paw:SetScript("OnEnter", function(self)
+      local d = druidSnap()
+      GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText("Twink", 1, 1, 1)
+      GameTooltip:AddLine(("Qué le puedes comprar a tu druida%s (nivel %d) para mejorar lo que lleva."):format(d and d.name and (" " .. d.name) or "", d and d.level or 0), 0.8, 0.8, 0.8, true)
+      GameTooltip:Show()
+    end)
+    paw:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  end
+  paw:SetParent(ah); paw:SetFrameLevel((ah:GetFrameLevel() or 1) + 6)
+  paw:ClearAllPoints()
+  local tab = RT.despensaTab
+  if tab and tab:IsShown() then paw:SetPoint("LEFT", tab, "RIGHT", 4, 0)
+  else paw:SetPoint("TOPRIGHT", ah, "BOTTOMRIGHT", -10, 2) end
+  paw:Show()
 end
 RT.Twink = {toggle = toggle, scan = startScan}
 RT._twinkTest = function(list) CDB.results = list; if not win then build() end; win:Show(); refresh(); local o = {}; for _, r in ipairs(rows) do if r:IsShown() then o[#o + 1] = r.name:GetText() .. " " .. r.gain:GetText() .. " " .. r.lvl:GetText() .. " " .. r.stats:GetText() end end; return #rows, table.concat(o, "\n") end
 
 local ev = CreateFrame("Frame")
 for _, e in ipairs({"AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "AUCTION_ITEM_LIST_UPDATE", "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED",
-  "AUCTION_HOUSE_BROWSE_RESULTS_ADDED", "GET_ITEM_INFO_RECEIVED", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP"}) do pcall(ev.RegisterEvent, ev, e) end
+  "AUCTION_HOUSE_BROWSE_RESULTS_ADDED", "GET_ITEM_INFO_RECEIVED", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP", "PLAYER_LOGIN"}) do pcall(ev.RegisterEvent, ev, e) end
 local pend
 ev:SetScript("OnEvent", function(_, e)
-  if e == "AUCTION_HOUSE_SHOW" then C_Timer.After(0.3, function() pcall(onAH) end) return end
+  if e == "AUCTION_HOUSE_SHOW" then
+    C_Timer.After(0.3, function() pcall(onAH) end)
+    C_Timer.After(0.9, function() pcall(makePaw) end); C_Timer.After(2.2, function() pcall(makePaw) end)
+    return
+  end
+  if e == "PLAYER_LOGIN" or e == "PLAYER_EQUIPMENT_CHANGED" or e == "PLAYER_LEVEL_UP" then C_Timer.After(1, saveSnap) end
   if e == "AUCTION_HOUSE_CLOSED" then C_Timer.After(1, function() wipe(adb) end); scan = nil; if win and win.auto then win:Hide(); win.auto = false end; if win then win.scanBtn:SetText("Buscar") end return end
   if e == "AUCTION_ITEM_LIST_UPDATE" then if scan and scan.mode == "legacy" then legacyPage() end return end
   if e == "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED" or e == "AUCTION_HOUSE_BROWSE_RESULTS_ADDED" then
@@ -544,4 +601,5 @@ end
 RajneeCharDB = RajneeCharDB or {}
 RajneeCharDB.twink = RajneeCharDB.twink or {}
 CDB = RajneeCharDB.twink
+C_Timer.After(2, saveSnap) -- foto del equipo del druida al entrar
 end)

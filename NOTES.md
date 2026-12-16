@@ -1,3 +1,2 @@
-- Twink: solo enseña piezas cuando el juego ya sabe su nombre y nivel requerido (nada de «?» ni piezas de nivel 56).
-- Twink: los datos se piden al servidor poco a poco; arriba un contador que solo sube («Cargando datos: X de Y»).
-- Twink: el icono sale siempre, aunque falten datos.
+- Portales: ya no hace caso al /2 (Trade).
+- Twink con el mago: botón con el gato al lado de la pestaña Despensa en la AH. Abre Twink para tu druida con el equipo y el nivel que tenía la última vez que entraste con él.

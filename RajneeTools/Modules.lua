@@ -92,9 +92,9 @@ RT:RegisterModule({
 })
 
 RT:RegisterModule({
-  key = "twink", embed = true, private = true, class = "DRUID", name = "Twink", icon = "Interface\\Icons\\Ability_Druid_CatForm",
+  key = "twink", embed = true, private = true, name = "Twink", icon = "Interface\\Icons\\Ability_Druid_CatForm",
   tagline = "Lo mejor para el druida feral en la casa de subastas",
-  desc = "Al abrir la casa de subastas con el druida (por debajo de 60) aparece al lado una ventana. Con «Buscar» mira todas las armas y armaduras que puede llevar un druida, desde 6 niveles por debajo hasta 5 por encima del tuyo, y te enseña por hueco las 3 que más mejoran lo que llevas puesto, con su precio. Valor feral = Fuerza + Agilidad + Poder de ataque / 2: en forma de oso o gato el daño del arma no cuenta, solo sus estadísticas. «ya» = la puedes llevar; «nivel N» = a partir de ese nivel.",
+  desc = "Al abrir la casa de subastas con el druida (por debajo de 60) aparece al lado una ventana. Con el mago, la patita de gato al lado de la pestaña Despensa abre lo mismo para tu druida (con el equipo y nivel que tenía la última vez que entraste con él). Con «Buscar» mira todas las armas y armaduras que puede llevar un druida, desde 6 niveles por debajo hasta 5 por encima del tuyo, y te enseña por hueco las 3 que más mejoran lo que llevas puesto, con su precio. Valor feral = Fuerza + Agilidad + Poder de ataque / 2: en forma de oso o gato el daño del arma no cuenta, solo sus estadísticas. «ya» = la puedes llevar; «nivel N» = a partir de ese nivel.",
   cmds = {{"/twink", "Abrir o cerrar la ventana"}, {"/twink buscar", "Mirar la subasta (con ella abierta)"}},
   note = "Clic en una pieza: la busca en la subasta para comprarla. Shift+clic: la enlaza en el chat. Anillos y abalorios se comparan con el peor de los dos que llevas.",
   actions = function() return {{type = "button", label = "Abrir", fn = function() if RT.Twink then RT:OpenHere("RajneeTwinkFrame", RT.Twink.toggle) end end}} end,

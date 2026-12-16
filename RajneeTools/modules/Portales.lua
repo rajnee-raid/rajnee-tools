@@ -567,7 +567,11 @@ ev:SetScript("OnEvent", function(_, e, ...)
   elseif e:find("^CHAT_MSG") then
     local msg, author = ...
     local chan
-    if e == "CHAT_MSG_CHANNEL" then local idx = select(8, ...); chan = "/" .. (idx or "?")
+    if e == "CHAT_MSG_CHANNEL" then
+      local idx, base = select(8, ...), select(9, ...)
+      -- el /2 (Trade) no: ahí se pide de todo y no quiero invitar a nadie desde ahí
+      if idx == 2 or (base and tostring(base):lower():find("^trade")) then return end
+      chan = "/" .. (idx or "?")
     elseif e == "CHAT_MSG_SAY" then chan = "/s" elseif e == "CHAT_MSG_YELL" then chan = "/y" elseif e == "CHAT_MSG_WHISPER" then chan = "/w" end
     onRequest(msg or "", author, (select(12, ...)), chan)
   elseif e == "GROUP_ROSTER_UPDATE" then

@@ -481,6 +481,7 @@ local function makeTab()
   -- botón propio con forma de pestaña: sin plantillas de Blizzard ni nombre de pestaña,
   -- para no meterse en el sistema de pestañas de la subasta (ni en el de Auctionator)
   tab = CreateFrame("Button", nil, ah)
+  RT.despensaTab = tab
   tab:SetSize(108, 28)
   tab:SetFrameLevel((ah:GetFrameLevel() or 1) + 5)
   tab.bg = UI.Solid(tab, "BACKGROUND", C.bg, 0.96); tab.bg:SetAllPoints()
