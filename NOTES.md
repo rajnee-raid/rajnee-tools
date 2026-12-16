@@ -1,1 +1,1 @@
-- Twink: botón «Orden: mejora / oro por punto». Cada pieza muestra cuánto cuesta cada punto de mejora (33g por +8 = 4g por punto). Sigue agrupado por hueco.
+- Nuevo módulo Oro: barra encima de la AH y del buzón con lo que tienes, lo que tendrás al cobrar lo vendido y lo que tendrías si se vende todo lo puesto (ya sin el 5 %). Desglose al pasar el ratón y /oro en el chat.

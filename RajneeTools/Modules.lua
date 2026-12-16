@@ -83,6 +83,14 @@ RT:RegisterModule({
 })
 
 RT:RegisterModule({
+  key = "oro", name = "Oro", icon = "Interface\\Icons\\INV_Misc_Coin_01",
+  tagline = "Cuánto tendrás al cobrar lo vendido y si se vende todo",
+  desc = "Encima de la casa de subastas y del buzón sale una barra: lo que tienes, lo que tendrás al cobrar lo ya vendido (correo sin recoger + ventas que aún no han llegado) y lo que tendrías si además se vendiera todo lo que tienes puesto. Pasa el ratón para ver el desglose. Ya descuenta el 5 % de la casa de subastas.",
+  cmds = {{"/oro", "El resumen en el chat, desde cualquier sitio"}},
+  note = "El correo se apunta cada vez que abres el buzón y la subasta cada vez que la abres; en el desglose ves hace cuánto.",
+})
+
+RT:RegisterModule({
   key = "precios", embed = true, name = "Subasta portátil", icon = "Interface\\Icons\\INV_Misc_Coin_02",
   tagline = "El precio de cualquier cosa, sin ir a la subasta",
   desc = "Busca entre todo lo que Auctionator ha visto en tu reino: escribe parte del nombre (en inglés) y salen los objetos con su precio y cuándo lo vio. Al elegir uno ves su precio, lo que te da el vendedor, cuántos tienes en mochila y banco y cómo ha ido el precio los últimos días. Filtros por consumibles, materiales, equipo y recetas. Solo consulta: para comprar, el botón lo añade a una lista de Auctionator.",
