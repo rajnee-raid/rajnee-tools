@@ -15,7 +15,13 @@ local DEST = {
 }
 local CLASSCOL = RAID_CLASS_COLORS or {}
 
+-- solo para magos: con otro personaje no hay ventanita ni se escucha el chat
+local function isMage()
+  local _, cls = UnitClass("player")
+  return cls == "MAGE"
+end
 local function inCity()
+  if not isMage() then return false end
   local z = GetRealZoneText and GetRealZoneText()
   return z and CITIES[z] and true or false
 end
@@ -501,6 +507,7 @@ local function build()
 end
 
 function toggle()
+  if not isMage() then RT:Print("Portales es solo para el mago.") return end
   if not win then build() end
   if win:IsShown() then win:Hide() else win:Show() end
 end

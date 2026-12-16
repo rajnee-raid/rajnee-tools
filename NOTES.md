@@ -1,1 +1,2 @@
-- Portales: auto invitar ahora tiene tres modos (siempre / si no hay otros / no). Por defecto, siempre: invita aunque ya tengas gente en el grupo.
+- Portales: solo existe en el mago. Con el druida (u otra clase) no hay ventanita, no escucha el chat y no sale en el menú.
+- Los módulos pueden limitarse a una clase.

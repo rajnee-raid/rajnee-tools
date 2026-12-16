@@ -2,7 +2,7 @@
 local ADDON = ...
 RajneeTools = RajneeTools or {}
 local RT = RajneeTools
-RT.version = "1.21.9"
+RT.version = "1.22.0"
 RT.media = "Interface\\AddOns\\" .. ADDON .. "\\media\\"
 RT.modules, RT.order, RT.bodies = {}, {}, {}
 RT.TAG = "|cffd4a24cRajnee|r |cffe8d5b0Tools|r"
@@ -28,7 +28,10 @@ function RT:ModuleBody(key, fn) self.bodies[key] = fn end
 function RT.IsRajnee() return UnitName and UnitName("player") == "Rajnee" end
 function RT:Allowed(key)
   local def = self.modules[key]
-  return def and (not def.private or RT.IsRajnee())
+  if not def or (def.private and not RT.IsRajnee()) then return false end
+  -- class = "MAGE": el módulo solo existe en personajes de esa clase
+  if def.class then local _, c = UnitClass("player"); if c ~= def.class then return false end end
+  return true
 end
 function RT:List()
   local t = {}

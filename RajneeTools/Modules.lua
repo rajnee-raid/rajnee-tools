@@ -74,7 +74,7 @@ RT:RegisterModule({
 })
 
 RT:RegisterModule({
-  key = "portales", embed = true, private = true, name = "Portales", icon = "Interface\\Icons\\Spell_Arcane_PortalUndercity",
+  key = "portales", embed = true, private = true, class = "MAGE", name = "Portales", icon = "Interface\\Icons\\Spell_Arcane_PortalUndercity",
   tagline = "Vender portales y agua en las capitales",
   desc = "En Orgrimmar, Undercity y Thunder Bluff escucha el chat: cuando alguien que no es mago pide portal o agua, lo invita al grupo al momento y lo pone en la cola con su destino. El botón grande ya lleva el portal del siguiente cliente (un clic tuyo lo lanza). Cuando lanzas el portal, lo saca del grupo a los 15 s. Anuncio personalizable que se envía al canal que elijas con un clic, y ganancias del día por comercio.",
   cmds = {{"/portales", "Abrir o cerrar la ventana"}},
