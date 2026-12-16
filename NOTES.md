@@ -1,4 +1,2 @@
-- Portales: ventanita propia (tamaño de un marco de unidad) que aparece sola en las capitales con todo: portal, destino, Listo, Comercio, Anunciar, sesión y dinero.
-- Portales: botón de sesión que cuenta tiempo, portales, aguas y dinero desde que la empiezas.
-- Portales: si estás en grupo con gente que no son clientes, no invita (los deja en cola).
-- Portales: caja del anuncio mucho más grande, de varias líneas.
+- Portales: un renglón por persona con moneda (abrir comercio), ✓ (hecho: cuenta y sale del grupo) y ✗ (quitar); clic en la persona para que el portal sea para ella. Sin botones «Listo»/«Comercio».
+- Portales: la barra de arriba de la ventanita se arrastra para moverla; el resumen de sesión en oro y plata.
