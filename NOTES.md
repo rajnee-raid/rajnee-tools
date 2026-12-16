@@ -1,2 +1,1 @@
-- Portales: solo existe en el mago. Con el druida (u otra clase) no hay ventanita, no escucha el chat y no sale en el menú.
-- Los módulos pueden limitarse a una clase.
+- Nuevo módulo Twink (solo druida, por debajo de 60): al abrir la casa de subastas aparece al lado una ventana con las piezas que más mejoran al druida feral (Str + Agi + AP/2), por hueco, con su precio y el nivel al que se pueden llevar.

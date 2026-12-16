@@ -83,6 +83,15 @@ RT:RegisterModule({
 })
 
 RT:RegisterModule({
+  key = "twink", embed = true, private = true, class = "DRUID", name = "Twink", icon = "Interface\\Icons\\Ability_Druid_CatForm",
+  tagline = "Lo mejor para el druida feral en la casa de subastas",
+  desc = "Al abrir la casa de subastas con el druida (por debajo de 60) aparece al lado una ventana. Con «Buscar» mira todas las armas y armaduras que puede llevar un druida, desde 6 niveles por debajo hasta 5 por encima del tuyo, y te enseña por hueco las 3 que más mejoran lo que llevas puesto, con su precio. Valor feral = Fuerza + Agilidad + Poder de ataque / 2: en forma de oso o gato el daño del arma no cuenta, solo sus estadísticas. «ya» = la puedes llevar; «nivel N» = a partir de ese nivel.",
+  cmds = {{"/twink", "Abrir o cerrar la ventana"}, {"/twink buscar", "Mirar la subasta (con ella abierta)"}},
+  note = "Clic en una pieza: la busca en la subasta para comprarla. Shift+clic: la enlaza en el chat. Anillos y abalorios se comparan con el peor de los dos que llevas.",
+  actions = function() return {{type = "button", label = "Abrir", fn = function() if RT.Twink then RT:OpenHere("RajneeTwinkFrame", RT.Twink.toggle) end end}} end,
+})
+
+RT:RegisterModule({
   key = "buffs", embed = true, name = "Recordatorios", icon = "Interface\\Icons\\INV_Potion_97",
   tagline = "Los consumibles de banda que te faltan, a un clic",
   desc = "Añade tus consumibles (frascos, elixires, comida, aceites…). Fuera de combate y en banda (o donde elijas) aparece una barra con los iconos de los que no llevas puestos; clic en uno y lo usas. Si no te queda ninguno sale en gris. Debajo de cada icono, lo que hace («+400 HP»), que puedes cambiar. En combate la barra se esconde sola.",

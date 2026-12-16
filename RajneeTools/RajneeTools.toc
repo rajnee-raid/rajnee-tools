@@ -2,7 +2,7 @@
 ## Title: |cffd4a24cRajnee|r Tools
 ## Notes: Las herramientas de Rajnee para WoW Forever: Grimorio, QuestBolsa y Despensa en un solo addon. /rt
 ## Author: Marc
-## Version: 1.22.0
+## Version: 1.23.0
 ## IconTexture: Interface\AddOns\RajneeTools\media\icon
 ## AddonCompartmentFunc: RajneeTools_OnCompartmentClick
 ## OptionalDeps: Auctionator, TradeSkillMaster
@@ -27,4 +27,5 @@ ItemDB.lua
 modules\Armory.lua
 modules\Recordatorios.lua
 modules\Portales.lua
+modules\Twink.lua
 modules\Teclas.lua

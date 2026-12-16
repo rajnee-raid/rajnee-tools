@@ -1,0 +1,390 @@
+-- Rajnee Tools · Twink: en la casa de subastas, las piezas que mejor le vienen al druida feral
+-- (las que ya puede llevar y las que podrá llevar en pocos niveles), comparadas con lo que lleva puesto.
+-- Solo druida y por debajo de 60. Valor feral = Fuerza + Agilidad + Poder de ataque / 2
+-- (en forma de oso o gato el arma no pega: solo cuentan sus estadísticas).
+local RT = RajneeTools
+RT:ModuleBody("twink", function()
+local UI, C = RT.UI, RT.C
+local CDB
+
+local AHEAD = 5      -- niveles por delante que también enseña
+local BEHIND = 6     -- y por detrás
+local PER_SLOT = 3
+local W = 440
+
+local WEIGHTS = {STR = 1, AGI = 1, AP = 0.5}
+local STAT_KEYS = {
+  ITEM_MOD_STRENGTH_SHORT = "STR", ITEM_MOD_AGILITY_SHORT = "AGI", ITEM_MOD_STAMINA_SHORT = "STA",
+  ITEM_MOD_ATTACK_POWER_SHORT = "AP", ITEM_MOD_MELEE_ATTACK_POWER_SHORT = "AP", ITEM_MOD_FERAL_ATTACK_POWER_SHORT = "AP",
+}
+local STAT_LABEL = {STR = "Str", AGI = "Agi", AP = "AP", STA = "Sta"}
+
+-- lo que puede llevar un druida
+local WEAPON_OK = {[4] = true, [5] = true, [10] = true, [13] = true, [15] = true} -- maza 1M/2M, bastón, puño, daga
+local ARMOR_OK = {[0] = true, [1] = true, [2] = true, [8] = true}                -- varios, tela, cuero, ídolo
+
+-- dónde va cada pieza
+local SLOTS = {
+  INVTYPE_HEAD = {1}, INVTYPE_NECK = {2}, INVTYPE_SHOULDER = {3}, INVTYPE_CHEST = {5}, INVTYPE_ROBE = {5},
+  INVTYPE_WAIST = {6}, INVTYPE_LEGS = {7}, INVTYPE_FEET = {8}, INVTYPE_WRIST = {9}, INVTYPE_HAND = {10},
+  INVTYPE_FINGER = {11, 12}, INVTYPE_TRINKET = {13, 14}, INVTYPE_CLOAK = {15},
+  INVTYPE_WEAPON = {16}, INVTYPE_WEAPONMAINHAND = {16}, INVTYPE_2HWEAPON = {16, two = true},
+  INVTYPE_HOLDABLE = {17}, INVTYPE_RELIC = {18},
+}
+local SLOT_NAME = {"Cabeza", "Cuello", "Hombros", nil, "Pecho", "Cintura", "Piernas", "Pies", "Muñecas", "Manos",
+  "Anillo", "Anillo", "Abalorio", "Abalorio", "Capa", "Arma", "Mano izq.", "Ídolo"}
+local SLOT_ORDER = {16, 17, 1, 2, 3, 15, 5, 9, 10, 6, 7, 8, 11, 13, 18}
+
+local function isDruid() local _, c = UnitClass("player"); return c == "DRUID" end
+local function level() return UnitLevel("player") or 1 end
+local function active() return isDruid() and level() < 60 end
+
+-------------------------------------------------------------------------------
+-- Estadísticas y valor feral
+-------------------------------------------------------------------------------
+local statCache = {}
+local TIP_PAT = {
+  {"^%+(%d+) Strength", "STR"}, {"^%+(%d+) Agility", "AGI"}, {"^%+(%d+) Stamina", "STA"},
+  {"^%+(%d+) Attack Power", "AP"}, {"attack power by (%d+)", "AP"},
+}
+local function readStats(link)
+  if not link then return end
+  if statCache[link] then return statCache[link] end
+  local out, any = {}, false
+  local f = (C_Item and C_Item.GetItemStats) or GetItemStats
+  local ok, st = pcall(f, link)
+  if ok and type(st) == "table" then
+    for k, v in pairs(st) do local s = STAT_KEYS[k]; if s then out[s] = (out[s] or 0) + v; any = true end end
+    if next(st) then any = true end
+  end
+  if not any and C_TooltipInfo and C_TooltipInfo.GetHyperlink then
+    local ok2, data = pcall(C_TooltipInfo.GetHyperlink, link)
+    if ok2 and data and data.lines then
+      for _, l in ipairs(data.lines) do
+        local t = l.leftText or ""
+        for _, p in ipairs(TIP_PAT) do local n = t:match(p[1]); if n then out[p[2]] = (out[p[2]] or 0) + tonumber(n); any = true end end
+      end
+      if #data.lines > 1 then any = true end
+    end
+  end
+  if not any then return nil end -- aún sin datos del servidor
+  statCache[link] = out
+  return out
+end
+local function score(st)
+  if not st then return 0 end
+  local s = 0
+  for k, w in pairs(WEIGHTS) do s = s + (st[k] or 0) * w end
+  return s
+end
+local function statText(st)
+  local t = {}
+  for _, k in ipairs({"STR", "AGI", "AP", "STA"}) do
+    if st and st[k] and st[k] ~= 0 then
+      local col = k == "STA" and "|cff9a8a7a" or "|cffe8d5b0"
+      t[#t + 1] = col .. "+" .. st[k] .. " " .. STAT_LABEL[k] .. "|r"
+    end
+  end
+  return #t > 0 and table.concat(t, "  ") or "|cff776a5csin Str/Agi|r"
+end
+local function equippedScore(slot)
+  local link = GetInventoryItemLink("player", slot)
+  if not link then return 0, nil end
+  return score(readStats(link)), link
+end
+-- cuánto mejora respecto a lo que llevas (anillos y abalorios: contra el peor de los dos)
+local function gain(equipLoc, sc)
+  local sl = SLOTS[equipLoc]; if not sl then return end
+  if sl.two then return sc - (equippedScore(16) + equippedScore(17)), 16 end
+  if #sl == 2 then
+    local a, b = equippedScore(sl[1]), equippedScore(sl[2])
+    return sc - math.min(a, b), sl[1]
+  end
+  return sc - equippedScore(sl[1]), sl[1]
+end
+
+local function usable(link)
+  local get = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+  local _, _, _, equipLoc, _, classID, subID = get(link)
+  if not SLOTS[equipLoc] then return end
+  if classID == 2 and WEAPON_OK[subID] then return equipLoc end
+  if classID == 4 and ARMOR_OK[subID] then return equipLoc end
+end
+
+-------------------------------------------------------------------------------
+-- Escaneo de la casa de subastas (API antigua y moderna)
+-------------------------------------------------------------------------------
+local scan -- {mode, page, found = {key -> {link, price, lvl}}, done}
+local win, refresh
+local function setStatus(t) if win then win.status:SetText(t) end end
+
+local function addFound(link, price, lvl)
+  if not link or not price or price <= 0 then return end
+  if not usable(link) then return end
+  -- misma pieza = mismo objeto y mismo sufijo («of the Monkey»…), sin el id único de cada copia
+  local id, suf = link:match("item:(%d+):[^:]*:[^:]*:[^:]*:[^:]*:[^:]*:([^:|]*)")
+  local key = id and (id .. ":" .. (suf or "")) or link
+  local cur = scan.found[key]
+  if not cur or price < cur.price then scan.found[key] = {link = link, price = price, lvl = lvl} end
+end
+
+local function finish()
+  local list = {}
+  for _, v in pairs(scan.found) do list[#list + 1] = v end
+  CDB.results = list; CDB.at = time(); CDB.level = level()
+  local n = #list
+  scan = nil
+  setStatus(("%d piezas a la venta para ti · %s"):format(n, date("%H:%M")))
+  if win then win.scanBtn:SetText("Buscar") end
+  refresh()
+end
+
+-- API antigua: AuctionFrame + QueryAuctionItems, páginas de 50
+local function legacyQuery()
+  if not scan then return end
+  if CanSendAuctionQuery and not CanSendAuctionQuery() then C_Timer.After(0.3, legacyQuery) return end
+  local lv = level()
+  scan.waiting = true
+  QueryAuctionItems("", math.max(1, lv - BEHIND), lv + AHEAD, scan.page, false, 0, false, false, scan.filter)
+end
+local function legacyPage()
+  if not scan or not scan.waiting then return end
+  scan.waiting = false
+  local batch, total = GetNumAuctionItems("list")
+  for i = 1, batch or 0 do
+    local _, _, count, _, _, lvl, _, _, _, buyout = GetAuctionItemInfo("list", i)
+    local link = GetAuctionItemLink("list", i)
+    if buyout and buyout > 0 then addFound(link, buyout / math.max(1, count or 1), lvl) end
+  end
+  local pages = math.ceil((total or 0) / 50)
+  scan.page = scan.page + 1
+  setStatus(("Buscando… página %d de %d"):format(math.min(scan.page, math.max(pages, 1)), math.max(pages, 1)))
+  if scan.page < pages then C_Timer.After(0.2, legacyQuery) else finish() end
+end
+
+-- API moderna: C_AuctionHouse, resultados agrupados por objeto
+local function modernStart()
+  local lv = level()
+  local cls = {}
+  for sub in pairs(WEAPON_OK) do cls[#cls + 1] = {classID = 2, subClassID = sub} end
+  for sub in pairs(ARMOR_OK) do cls[#cls + 1] = {classID = 4, subClassID = sub} end
+  scan.waiting = true
+  C_AuctionHouse.SendBrowseQuery({searchString = "", sorts = {}, filters = {}, itemClassFilters = cls,
+    minLevel = math.max(1, lv - BEHIND), maxLevel = lv + AHEAD})
+end
+local function modernResults()
+  if not scan or not scan.waiting then return end
+  local res = C_AuctionHouse.GetBrowseResults() or {}
+  setStatus(("Buscando… %d objetos"):format(#res))
+  if not C_AuctionHouse.HasFullBrowseResults() then C_AuctionHouse.RequestMoreBrowseResults() return end
+  scan.waiting = false
+  for _, r in ipairs(res) do
+    local k = r.itemKey
+    local link = ("item:%d::::::%d"):format(k.itemID, k.itemSuffix or 0)
+    local _, full, _, _, minLvl = GetItemInfo(link)
+    addFound(full or link, r.minPrice, minLvl)
+  end
+  finish()
+end
+
+local function startScan()
+  if scan then return end
+  local ah = AuctionFrame and AuctionFrame:IsShown()
+  local modern = AuctionHouseFrame and AuctionHouseFrame:IsShown() and C_AuctionHouse and C_AuctionHouse.SendBrowseQuery
+  if not ah and not modern then RT:Print("abre la casa de subastas primero.") return end
+  scan = {page = 0, found = {}}
+  if win then win.scanBtn:SetText("…") end
+  setStatus("Buscando…")
+  if modern then scan.mode = "modern"; modernStart()
+  else scan.mode = "legacy"; legacyQuery() end
+end
+
+-------------------------------------------------------------------------------
+-- La lista
+-------------------------------------------------------------------------------
+local rows, content = {}, nil
+local ROW_H = 34
+
+local function searchAH(name)
+  if not name then return end
+  if BrowseName and AuctionFrameBrowse_Search then BrowseName:SetText(name); pcall(AuctionFrameBrowse_Search) return end
+  local sb = AuctionHouseFrame and AuctionHouseFrame.SearchBar
+  if sb and sb.SetSearchText then sb:SetSearchText(name); if sb.StartSearch then pcall(sb.StartSearch, sb) end end
+end
+
+local function header(i)
+  local h = rows[i]
+  if not h then
+    h = CreateFrame("Button", nil, content); rows[i] = h
+    h.bg = UI.Solid(h, "BACKGROUND", {0, 0, 0}, 0); h.bg:SetAllPoints()
+    h.icon = UI.Icon(h, 28); h.icon:SetPoint("LEFT", 4, 0)
+    h.name = UI.Text(h, 12, true); h.name:SetPoint("TOPLEFT", h.icon, "TOPRIGHT", 7, -1); h.name:SetJustifyH("LEFT"); h.name:SetWordWrap(false)
+    h.stats = UI.Text(h, 10, false); h.stats:SetPoint("BOTTOMLEFT", h.icon, "BOTTOMRIGHT", 7, 1); h.stats:SetJustifyH("LEFT")
+    h.price = UI.Text(h, 11, true); h.price:SetPoint("TOPRIGHT", -6, -3); h.price:SetJustifyH("RIGHT")
+    h.gain = UI.Text(h, 11, true, C.on); h.gain:SetPoint("BOTTOMRIGHT", -6, 3); h.gain:SetJustifyH("RIGHT")
+    h.lvl = UI.Text(h, 10, false); h.lvl:SetPoint("RIGHT", h.gain, "LEFT", -8, 0)
+    h.name:SetPoint("RIGHT", h.price, "LEFT", -6, 0)
+    h:SetScript("OnEnter", function(self)
+      if not self.link then return end
+      self.bg:SetColorTexture(1, 1, 1, 0.05)
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetHyperlink(self.link); GameTooltip:Show()
+    end)
+    h:SetScript("OnLeave", function(self) self.bg:SetColorTexture(0, 0, 0, 0); GameTooltip:Hide() end)
+    h:RegisterForClicks("LeftButtonUp")
+    h:SetScript("OnClick", function(self)
+      if not self.link then return end
+      if IsShiftKeyDown() then
+        local ins = (ChatFrameUtil and ChatFrameUtil.InsertLink) or ChatEdit_InsertLink
+        if ins then ins(self.link) end
+      else searchAH(self.iname) end
+    end)
+  end
+  return h
+end
+
+local labels = {}
+local function label(i, txt)
+  local l = labels[i]
+  if not l then l = UI.Text(content, 11, true, C.accent); labels[i] = l end
+  l:SetText(txt); l:Show()
+  return l
+end
+
+refresh = function()
+  if not win or not win:IsShown() then return end
+  for _, r in ipairs(rows) do r:Hide() end
+  for _, l in pairs(labels) do l:Hide() end
+  local lv = level()
+  win.sub:SetText(("Druida feral · nivel %d · valor = Str + Agi + AP/2"):format(lv))
+  local list = CDB.results or {}
+  -- agrupar por hueco
+  local bySlot, pending = {}, 0
+  for _, it in ipairs(list) do
+    local st = readStats(it.link)
+    if not st then pending = pending + 1
+    else
+      local get = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+      local _, _, _, equipLoc = get(it.link)
+      local sc = score(st)
+      local g, slot = gain(equipLoc, sc)
+      local name, _, q, _, minLvl, _, _, _, _, tex = GetItemInfo(it.link)
+      local req = minLvl or it.lvl or 0
+      if g and sc > 0 and (win.all or g > 0) then
+        bySlot[slot] = bySlot[slot] or {}
+        table.insert(bySlot[slot], {link = it.link, price = it.price, st = st, sc = sc, g = g, req = req, name = name, q = q, tex = tex})
+      end
+    end
+  end
+  local y, ri, li = -4, 0, 0
+  for _, slot in ipairs(SLOT_ORDER) do
+    local t = bySlot[slot]
+    if t then
+      -- primero lo que más mejora; a igualdad, lo que antes puedes llevar y lo más barato
+      table.sort(t, function(a, b)
+        if a.g ~= b.g then return a.g > b.g end
+        if (a.req <= lv) ~= (b.req <= lv) then return a.req <= lv end
+        return a.price < b.price
+      end)
+      li = li + 1
+      local _, eq = equippedScore(slot)
+      local eqName = eq and (GetItemInfo(eq)) or "nada"
+      local l = label(li, SLOT_NAME[slot] .. "  |cff9a8a7a(llevas: " .. eqName .. ")|r")
+      l:ClearAllPoints(); l:SetPoint("TOPLEFT", 6, y); y = y - 18
+      for k = 1, math.min(PER_SLOT, #t) do
+        local e = t[k]
+        ri = ri + 1
+        local r = header(ri)
+        r:ClearAllPoints(); r:SetPoint("TOPLEFT", 0, y); r:SetPoint("RIGHT", content, "RIGHT", 0, 0); r:SetHeight(ROW_H)
+        r.link, r.iname = e.link, e.name
+        r.icon:SetIcon(e.tex)
+        local col = ITEM_QUALITY_COLORS and e.q and ITEM_QUALITY_COLORS[e.q]
+        r.name:SetText((col and col.hex or "|cffffffff") .. (e.name or "?") .. "|r")
+        r.stats:SetText(statText(e.st))
+        r.price:SetText(UI.Money(e.price, 11))
+        local gs = (e.g % 1 == 0) and ("%d"):format(e.g) or ("%.1f"):format(e.g)
+        r.gain:SetText(e.g > 0 and ("+" .. gs) or ("|cff9a8a7a" .. gs .. "|r"))
+        if e.req <= lv then r.lvl:SetText("|cff9fe08aya|r")
+        else r.lvl:SetText(("|cffe0c060nivel %d|r"):format(e.req)) end
+        r:Show()
+        y = y - ROW_H - 2
+      end
+      y = y - 6
+    end
+  end
+  if ri == 0 then
+    li = li + 1
+    local l = label(li, CDB.results and "No hay nada a la venta que mejore lo que llevas." or "Pulsa «Buscar» para mirar la casa de subastas.")
+    l:ClearAllPoints(); l:SetPoint("TOPLEFT", 6, -6)
+  end
+  if pending > 0 then setStatus(("Cargando %d objetos del servidor…"):format(pending)) elseif not scan and CDB.at then
+    setStatus(("%d piezas · mirado a las %s%s"):format(#list, date("%H:%M", CDB.at), (CDB.level and CDB.level ~= lv) and (" (con nivel " .. CDB.level .. ")") or ""))
+  end
+  content:SetHeight(-y + 4)
+  win.scroll.Update()
+end
+
+local function build()
+  win = UI.Window("RajneeTwinkFrame", W, 560, {title = "Twink", sub = "", icon = "Interface\\Icons\\Ability_Druid_CatForm", noPoint = true})
+  win:SetPoint("CENTER")
+  local body = win.body
+  local top = CreateFrame("Frame", nil, body); top:SetPoint("TOPLEFT"); top:SetPoint("TOPRIGHT"); top:SetHeight(30)
+  win.scanBtn = UI.Button(top, "Buscar", 80, 20, 11); win.scanBtn:SetPoint("LEFT", 8, 0)
+  win.scanBtn:SetScript("OnClick", startScan)
+  win.scanBtn.tip = "Mira en la casa de subastas todas las armas y armaduras que puede llevar un druida, desde " .. BEHIND .. " niveles por debajo hasta " .. AHEAD .. " por encima del tuyo."
+  win.allBtn = UI.Button(top, "Solo mejoras", 96, 20, 10); win.allBtn:SetPoint("LEFT", win.scanBtn, "RIGHT", 6, 0)
+  win.allBtn:SetScript("OnClick", function() win.all = not win.all; win.allBtn:SetText(win.all and "Todo" or "Solo mejoras"); refresh() end)
+  win.status = UI.Text(top, 10, false, C.dim); win.status:SetPoint("LEFT", win.allBtn, "RIGHT", 8, 0); win.status:SetPoint("RIGHT", -8, 0); win.status:SetJustifyH("LEFT")
+  win.scroll = UI.Scroll(body)
+  win.scroll:SetPoint("TOPLEFT", 4, -32); win.scroll:SetPoint("BOTTOMRIGHT", -4, 26)
+  content = win.scroll.child; content:SetWidth(W - 16)
+  local ft = UI.Footer(win, 24)
+  ft.text:SetText("Clic: buscarlo en la subasta · Shift+clic: enlazarlo · |cff9fe08aya|r = lo puedes llevar")
+  win:SetScript("OnShow", refresh)
+end
+
+local function ahFrame()
+  if AuctionHouseFrame and AuctionHouseFrame:IsShown() then return AuctionHouseFrame end
+  if AuctionFrame and AuctionFrame:IsShown() then return AuctionFrame end
+end
+local function onAH()
+  if not active() then return end
+  local ah = ahFrame(); if not ah then return end
+  if not win then build() end
+  win:ClearAllPoints()
+  win:SetPoint("TOPLEFT", ah, "TOPRIGHT", 4, 0)
+  win:SetHeight(math.max(420, ah:GetHeight() or 560))
+  win.auto = true
+  win:Show()
+end
+
+local function toggle()
+  if not isDruid() then RT:Print("Twink es para el druida.") return end
+  if not win then build() end
+  if win:IsShown() then win:Hide() else win:Show() end
+end
+RT.Twink = {toggle = toggle, scan = startScan}
+RT._twinkTest = function(list) CDB.results = list; if not win then build() end; win:Show(); refresh(); local o = {}; for _, r in ipairs(rows) do if r:IsShown() then o[#o + 1] = r.name:GetText() .. " " .. r.gain:GetText() .. " " .. r.lvl:GetText() .. " " .. r.stats:GetText() end end; return #rows, table.concat(o, "\n") end
+
+local ev = CreateFrame("Frame")
+for _, e in ipairs({"AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "AUCTION_ITEM_LIST_UPDATE", "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED",
+  "AUCTION_HOUSE_BROWSE_RESULTS_ADDED", "GET_ITEM_INFO_RECEIVED", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP"}) do pcall(ev.RegisterEvent, ev, e) end
+local pend
+ev:SetScript("OnEvent", function(_, e)
+  if e == "AUCTION_HOUSE_SHOW" then C_Timer.After(0.3, function() pcall(onAH) end) return end
+  if e == "AUCTION_HOUSE_CLOSED" then scan = nil; if win and win.auto then win:Hide(); win.auto = false end; if win then win.scanBtn:SetText("Buscar") end return end
+  if e == "AUCTION_ITEM_LIST_UPDATE" then if scan and scan.mode == "legacy" then legacyPage() end return end
+  if e == "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED" or e == "AUCTION_HOUSE_BROWSE_RESULTS_ADDED" then
+    if scan and scan.mode == "modern" then modernResults() end return
+  end
+  if win and win:IsShown() and not pend then pend = true; C_Timer.After(0.4, function() pend = false; refresh() end) end
+end)
+
+SLASH_RAJNEETWINK1 = "/twink"
+SlashCmdList.RAJNEETWINK = function(msg)
+  if (msg or ""):lower() == "buscar" then startScan() else toggle() end
+end
+
+RajneeCharDB = RajneeCharDB or {}
+RajneeCharDB.twink = RajneeCharDB.twink or {}
+CDB = RajneeCharDB.twink
+end)
