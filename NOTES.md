@@ -1,1 +1,4 @@
-- Nuevo módulo Portales (/portales): en Orgrimmar, Undercity y Thunder Bluff invita al momento a quien pida portal o agua en el chat (si no es mago), cola con destino, botón con el portal preparado, saca del grupo tras el portal, anuncio personalizable con un clic al canal que elijas y ganancias del día.
+- Portales: ventanita propia (tamaño de un marco de unidad) que aparece sola en las capitales con todo: portal, destino, Listo, Comercio, Anunciar, sesión y dinero.
+- Portales: botón de sesión que cuenta tiempo, portales, aguas y dinero desde que la empiezas.
+- Portales: si estás en grupo con gente que no son clientes, no invita (los deja en cola).
+- Portales: caja del anuncio mucho más grande, de varias líneas.
