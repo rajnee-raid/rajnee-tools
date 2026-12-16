@@ -1,2 +1,1 @@
-- Portales: un renglón por persona con moneda (abrir comercio), ✓ (hecho: cuenta y sale del grupo) y ✗ (quitar); clic en la persona para que el portal sea para ella. Sin botones «Listo»/«Comercio».
-- Portales: la barra de arriba de la ventanita se arrastra para moverla; el resumen de sesión en oro y plata.
+- Portales: cada persona muestra debajo el canal (/2, /6, /y, /s, /w) y el mensaje por el que se la invitó.

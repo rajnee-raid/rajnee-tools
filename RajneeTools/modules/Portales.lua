@@ -82,7 +82,7 @@ local function inGroupWithOthers()
   return false
 end
 
-local function onRequest(msg, author, guid)
+local function onRequest(msg, author, guid, chan)
   if DB.enabled == false or not inCity() or not author or author == "" then return end
   local short = shortName(author)
   if short == UnitName("player") or DB.block[short] then return end
@@ -91,9 +91,9 @@ local function onRequest(msg, author, guid)
   local kind, dest = parse(msg)
   if not kind then return end
   local q = find(author)
-  if q then if dest and not q.dest then q.dest = dest end; q.t = GetTime(); if refresh then refresh() end; return end
+  if q then if dest and not q.dest then q.dest = dest end; q.t = GetTime(); q.msg = msg; q.chan = chan; if refresh then refresh() end; return end
   if #queue >= 6 then return end
-  q = {name = author, short = short, class = cls, dest = dest, kind = kind, status = "invitado", t = GetTime(), msg = msg}
+  q = {name = author, short = short, class = cls, dest = dest, kind = kind, status = "invitado", t = GetTime(), msg = msg, chan = chan}
   table.insert(queue, q)
   if inGroupWithOthers() then q.status = "estás en grupo"
   elseif DB.autoInvite ~= false then invite(author)
@@ -180,19 +180,23 @@ end
 local function clientRow(parent, h, fs)
   local r = CreateFrame("Button", nil, parent); r:SetHeight(h)
   r.bg = r:CreateTexture(nil, "BACKGROUND"); r.bg:SetAllPoints()
-  r.n = UI.Text(r, fs, true); r.n:SetPoint("LEFT", 6, 0); r.n:SetJustifyH("LEFT"); r.n:SetWordWrap(false)
-  r.no = iconButton(r, "Interface\\RaidFrame\\ReadyCheck-NotReady", h - 4); r.no:SetPoint("RIGHT", -3, 0)
-  r.ok = iconButton(r, "Interface\\RaidFrame\\ReadyCheck-Ready", h - 4); r.ok:SetPoint("RIGHT", r.no, "LEFT", -4, 0)
-  r.tr = iconButton(r, "Interface\\Icons\\INV_Misc_Coin_01", h - 6); r.tr:SetPoint("RIGHT", r.ok, "LEFT", -6, 0); r.tr.t:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  -- línea 1: nombre, destino y estado, botones · línea 2: canal y mensaje original
+  local ih = 16
+  r.n = UI.Text(r, fs, true); r.n:SetPoint("TOPLEFT", 6, -3); r.n:SetJustifyH("LEFT"); r.n:SetWordWrap(false)
+  r.no = iconButton(r, "Interface\\RaidFrame\\ReadyCheck-NotReady", ih); r.no:SetPoint("TOPRIGHT", -3, -2)
+  r.ok = iconButton(r, "Interface\\RaidFrame\\ReadyCheck-Ready", ih); r.ok:SetPoint("RIGHT", r.no, "LEFT", -4, 0)
+  r.tr = iconButton(r, "Interface\\Icons\\INV_Misc_Coin_01", ih - 2); r.tr:SetPoint("RIGHT", r.ok, "LEFT", -6, 0); r.tr.t:SetTexCoord(0.08, 0.92, 0.08, 0.92)
   r.d = UI.Text(r, fs - 1, false); r.d:SetPoint("RIGHT", r.tr, "LEFT", -6, 0); r.d:SetJustifyH("RIGHT")
   r.n:SetPoint("RIGHT", r.d, "LEFT", -4, 0)
+  r.m = UI.Text(r, fs - 2, false, {0.72, 0.68, 0.6}); r.m:SetPoint("BOTTOMLEFT", 6, 3); r.m:SetPoint("RIGHT", r, "RIGHT", -6, 0)
+  r.m:SetJustifyH("LEFT"); r.m:SetWordWrap(false)
   tip(r.ok, "Hecho", "Ya le has hecho el portal (o le has dado el agua). Cuenta en la sesión y sale del grupo en 10 s.")
   tip(r.no, "Quitar", "No le haces nada (otro mago se adelantó, no contestó…). Sale de la cola y del grupo.")
   tip(r.tr, "Abrir comercio", "Abre la ventana de comercio con esta persona (para darle el agua o recibir el pago).")
   r:SetScript("OnEnter", function(self)
     if not self.q then return end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText(self.q.short, classColor(self.q.class))
-    GameTooltip:AddLine(self.q.msg or "", 0.8, 0.8, 0.8, true)
+    GameTooltip:AddLine((self.q.chan or "") .. "  " .. (self.q.msg or ""), 0.8, 0.8, 0.8, true)
     GameTooltip:AddLine("Clic: que el botón del portal sea para esta persona. Clic derecho: volver a invitar.", 0.5, 0.5, 0.5, true)
     GameTooltip:Show()
   end)
@@ -218,6 +222,7 @@ local function paintRow(r, q, i)
   r.n:SetText(q.short); r.n:SetTextColor(classColor(q.class))
   local what = q.kind == "agua" and "Agua" or (q.dest == "Undercity" and "UC" or q.dest == "Orgrimmar" and "OG" or q.dest == "Thunder Bluff" and "TB" or "?")
   r.d:SetText(what .. "  " .. (STATUS[q.status] or ""))
+  r.m:SetText("|cffc9a227" .. (q.chan or "") .. "|r " .. (q.msg or ""))
   local cur = current() == q
   r.bg:SetColorTexture(cur and 0.79 or 1, cur and 0.64 or 1, cur and 0.15 or 1, cur and 0.18 or ((i % 2 == 0) and 0.04 or 0.015))
   r:Show()
@@ -254,7 +259,7 @@ end
 -- Ventanita (aparece sola en la capital)
 -------------------------------------------------------------------------------
 local mini, toggle
-local MINI_W, ROW_H, MAXROWS = 250, 18, 6
+local MINI_W, ROW_H, MAXROWS = 270, 32, 6
 local function buildMini()
   mini = CreateFrame("Frame", "RajneePortalesMini", UIParent)
   mini:SetWidth(MINI_W); mini:SetFrameStrata("MEDIUM"); mini:SetClampedToScreen(true); mini:SetMovable(true)
@@ -362,7 +367,7 @@ refresh = function()
 end
 
 local function build()
-  win = UI.Window("RajneePortalesFrame", W, 470, {title = "Portales", sub = "Portales y agua en las capitales", icon = "Interface\\Icons\\Spell_Arcane_PortalUndercity", db = DB})
+  win = UI.Window("RajneePortalesFrame", W, 540, {title = "Portales", sub = "Portales y agua en las capitales", icon = "Interface\\Icons\\Spell_Arcane_PortalUndercity", db = DB})
   local body = win.body
   local top = CreateFrame("Frame", nil, body); top:SetPoint("TOPLEFT"); top:SetPoint("TOPRIGHT"); top:SetHeight(28)
   win.state = UI.Text(top, 11, true, {0.62, 0.88, 0.54}); win.state:SetPoint("LEFT", 12, 0)
@@ -388,24 +393,24 @@ local function build()
   local hint = UI.Text(body, 10, false, C.dim); hint:SetPoint("TOPRIGHT", -10, -106); hint:SetText("|TInterface\\Icons\\INV_Misc_Coin_01:12|t comercio   |TInterface\\RaidFrame\\ReadyCheck-Ready:12|t hecho   |TInterface\\RaidFrame\\ReadyCheck-NotReady:12|t quitar")
   win.rows = {}
   for i = 1, MAXROWS do
-    local r = clientRow(body, 22, 12)
-    r:SetPoint("TOPLEFT", 8, -120 - (i - 1) * 23); r:SetPoint("RIGHT", body, "RIGHT", -8, 0)
+    local r = clientRow(body, 34, 12)
+    r:SetPoint("TOPLEFT", 8, -120 - (i - 1) * 35); r:SetPoint("RIGHT", body, "RIGHT", -8, 0)
     r:Hide(); win.rows[i] = r
   end
   -- agua
   local water = CreateFrame("Button", "RajneeConjureWater", body, "SecureActionButtonTemplate")
-  water:SetSize(140, 22); water:SetPoint("TOPLEFT", 8, -262); water:RegisterForClicks("AnyUp", "AnyDown")
+  water:SetSize(140, 22); water:SetPoint("TOPLEFT", 8, -334); water:RegisterForClicks("AnyUp", "AnyDown")
   water:SetAttribute("type", "spell"); water:SetAttribute("spell", "Conjure Water")
   UI.Solid(water, "BACKGROUND", C.panel, 1):SetAllPoints(); UI.Border(water, C.line)
   local wt = UI.Text(water, 10, true); wt:SetPoint("CENTER"); wt:SetText("Conjurar agua")
   -- anuncio
-  local al = UI.Text(body, 10, true, C.dim); al:SetPoint("TOPLEFT", 12, -296); al:SetText("ANUNCIO")
+  local al = UI.Text(body, 10, true, C.dim); al:SetPoint("TOPLEFT", 12, -366); al:SetText("ANUNCIO")
   local chl = UI.Text(body, 10, false, C.dim); chl:SetPoint("LEFT", al, "RIGHT", 16, 0); chl:SetText("canal /")
   local ch = CreateFrame("EditBox", nil, body, "InputBoxTemplate"); ch:SetSize(24, 18); ch:SetPoint("LEFT", chl, "RIGHT", 6, 0); ch:SetAutoFocus(false); ch:SetNumeric(true); ch:SetMaxLetters(2)
   ch:SetText(DB.channel or 1)
   ch:SetScript("OnEditFocusLost", function(self) DB.channel = tonumber(self:GetText()) or 1; refresh() end)
   ch:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
-  local box = CreateFrame("Frame", nil, body); box:SetPoint("TOPLEFT", 10, -312); box:SetPoint("RIGHT", body, "RIGHT", -10, 0); box:SetHeight(58)
+  local box = CreateFrame("Frame", nil, body); box:SetPoint("TOPLEFT", 10, -382); box:SetPoint("RIGHT", body, "RIGHT", -10, 0); box:SetHeight(58)
   UI.Solid(box, "BACKGROUND", {0.05, 0.04, 0.04}, 1):SetAllPoints(); UI.Border(box, C.line)
   local eb = CreateFrame("EditBox", nil, box); eb:SetMultiLine(true); eb:SetAutoFocus(false); eb:SetMaxLetters(255)
   eb:SetPoint("TOPLEFT", 6, -5); eb:SetPoint("BOTTOMRIGHT", -6, 5)
@@ -417,8 +422,8 @@ local function build()
   eb:SetScript("OnTextChanged", function(self, user) local t = (self:GetText() or ""):gsub("\n", " "); if user then DB.announce = t end; cnt:SetText(#t .. "/255") end)
   eb:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
   eb:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-  win.send = UI.Button(body, "Anunciar en /1", 140, 22, 10); win.send:SetPoint("TOPLEFT", 10, -388); win.send:SetScript("OnClick", doAnnounce)
-  win.sessBtn = UI.Button(body, "Empezar sesión", 130, 22, 10); win.sessBtn:SetPoint("TOPRIGHT", -10, -388); win.sessBtn:SetScript("OnClick", sessionToggle)
+  win.send = UI.Button(body, "Anunciar en /1", 140, 22, 10); win.send:SetPoint("TOPLEFT", 10, -458); win.send:SetScript("OnClick", doAnnounce)
+  win.sessBtn = UI.Button(body, "Empezar sesión", 130, 22, 10); win.sessBtn:SetPoint("TOPRIGHT", -10, -458); win.sessBtn:SetScript("OnClick", sessionToggle)
   win.foot = UI.Footer(win, 26)
   if win.foot.text then win.foot.text:SetText("") end
   win.stats = UI.Text(win.foot, 11, false, C.dim); win.stats:SetPoint("LEFT", 10, 0)
@@ -431,7 +436,7 @@ function toggle()
   if win:IsShown() then win:Hide() else win:Show() end
 end
 RT.Portales = {toggle = toggle}
-RT._portTest = function(m, a, g) onRequest(m, a, g) end
+RT._portTest = function(m, a, g, c) onRequest(m, a, g, c) end
 RT._portMini = function() updateMini(); sessionToggle() end
 SLASH_RAJNEEPORT1 = "/portales"
 SlashCmdList.RAJNEEPORT = toggle
@@ -448,7 +453,10 @@ end
 ev:SetScript("OnEvent", function(_, e, ...)
   if e:find("^CHAT_MSG") then
     local msg, author = ...
-    onRequest(msg or "", author, (select(12, ...)))
+    local chan
+    if e == "CHAT_MSG_CHANNEL" then local idx = select(8, ...); chan = "/" .. (idx or "?")
+    elseif e == "CHAT_MSG_SAY" then chan = "/s" elseif e == "CHAT_MSG_YELL" then chan = "/y" elseif e == "CHAT_MSG_WHISPER" then chan = "/w" end
+    onRequest(msg or "", author, (select(12, ...)), chan)
   elseif e == "GROUP_ROSTER_UPDATE" then
     for _, q in ipairs(queue) do if unitFor(q.short) then q.status = "en grupo" end end
     refresh()
