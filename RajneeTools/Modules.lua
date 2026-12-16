@@ -83,6 +83,15 @@ RT:RegisterModule({
 })
 
 RT:RegisterModule({
+  key = "precios", embed = true, name = "Subasta portátil", icon = "Interface\\Icons\\INV_Misc_Coin_02",
+  tagline = "El precio de cualquier cosa, sin ir a la subasta",
+  desc = "Busca entre todo lo que Auctionator ha visto en tu reino: escribe parte del nombre (en inglés) y salen los objetos con su precio y cuándo lo vio. Al elegir uno ves su precio, lo que te da el vendedor, cuántos tienes en mochila y banco y cómo ha ido el precio los últimos días. Filtros por consumibles, materiales, equipo y recetas. Solo consulta: para comprar, el botón lo añade a una lista de Auctionator.",
+  cmds = {{"F11", "Abrir o cerrar (si F11 está libre; si no, en cuanto la liberes)"}, {"/precio texto", "Abrir buscando ese texto"}, {"/precio f11", "Poner F11 aunque esté ocupada"}},
+  note = "La primera vez tarda unos segundos en cargar los nombres (Auctionator solo guarda números). Los precios se actualizan cada vez que Auctionator escanea la subasta.",
+  actions = function() return {{type = "button", label = "Abrir", fn = function() if RT.Precios then RT:OpenHere("RajneePreciosFrame", RT.Precios.toggle) end end}} end,
+})
+
+RT:RegisterModule({
   key = "twink", embed = true, private = true, class = "DRUID", name = "Twink", icon = "Interface\\Icons\\Ability_Druid_CatForm",
   tagline = "Lo mejor para el druida feral en la casa de subastas",
   desc = "Al abrir la casa de subastas con el druida (por debajo de 60) aparece al lado una ventana. Con «Buscar» mira todas las armas y armaduras que puede llevar un druida, desde 6 niveles por debajo hasta 5 por encima del tuyo, y te enseña por hueco las 3 que más mejoran lo que llevas puesto, con su precio. Valor feral = Fuerza + Agilidad + Poder de ataque / 2: en forma de oso o gato el daño del arma no cuenta, solo sus estadísticas. «ya» = la puedes llevar; «nivel N» = a partir de ese nivel.",

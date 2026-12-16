@@ -2,7 +2,7 @@
 local ADDON = ...
 RajneeTools = RajneeTools or {}
 local RT = RajneeTools
-RT.version = "1.23.3"
+RT.version = "1.24.0"
 RT.media = "Interface\\AddOns\\" .. ADDON .. "\\media\\"
 RT.modules, RT.order, RT.bodies = {}, {}, {}
 RT.TAG = "|cffd4a24cRajnee|r |cffe8d5b0Tools|r"
@@ -189,6 +189,22 @@ local function bindF12(force)
   end
 end
 RT.BindF12 = bindF12
+-- lo mismo para cualquier tecla: si está libre y la acción no tiene ya tecla, se pone (cada inicio de sesión)
+function RT.BindKey(key, action, label, warnFlag, force)
+  if InCombatLockdown() or not SetBinding then return end
+  RajneeToolsDB = RajneeToolsDB or {}
+  if GetBindingKey and GetBindingKey(action) and not force then return end
+  local cur = GetBindingAction and GetBindingAction(key)
+  if force or cur == nil or cur == "" then
+    if SetBinding(key, action) then
+      SaveBindings(GetCurrentBindingSet and GetCurrentBindingSet() or 1)
+      RT:Print(key .. " abre " .. label .. ".")
+    end
+  elseif not RajneeToolsDB[warnFlag] then
+    RajneeToolsDB[warnFlag] = true
+    RT:Print(key .. " ya está ocupada (" .. tostring(cur) .. "). Cuando la liberes, " .. label .. " la cogerá sola al entrar al juego.")
+  end
+end
 do
   local f = CreateFrame("Frame")
   f:RegisterEvent("PLAYER_LOGIN")

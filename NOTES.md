@@ -1,2 +1,2 @@
-- Twink: busca como lo harías a mano, una búsqueda por hueco (armas, pecho, piernas, cabeza… anillos, abalorios), con el filtro de categoría de la propia subasta. Mucho más rápido y ya no depende de mirar la subasta entera.
-- Twink: /twink debug para ver en el chat qué contesta la subasta en cada búsqueda.
+- Nuevo módulo Subasta portátil (F11 o /precio): busca el precio de cualquier cosa que haya visto Auctionator, sin estar en la subasta. Ficha con precio, cuándo se vio, precio de venta al vendedor, lo que tienes y el historial de los últimos días.
+- F11 se pone sola si está libre; si está ocupada, la cogerá en cuanto la liberes (al entrar al juego).
