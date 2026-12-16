@@ -1,4 +1,3 @@
-- Twink: la búsqueda ya no se queda colgada; si la subasta deja de mandar resultados, termina con lo visto.
-- Twink: mientras busca lo dice claro (objetos vistos y cuántos le valen al druida) y el botón pasa a «Parar».
-- Twink: filtra aquí el tipo y el nivel, sin fiarse de los filtros de la subasta.
-- Twink: la ventana va a la izquierda de la subasta para no taparse con la Despensa.
+- Twink: la lista se va llenando mientras busca (ya no hay que esperar a que acabe).
+- Twink: termina sola cuando no llegan objetos nuevos en 3 s, o como mucho a los 45 s.
+- Twink: la ventana vuelve a la derecha de la subasta.

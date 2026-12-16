@@ -158,6 +158,7 @@ local function legacyPage()
   local pages = math.ceil((total or 0) / 50)
   scan.page = scan.page + 1
   scan.seen = math.min(scan.page * 50, total or 0); scan.total = total
+  local list = {}; for _, v in pairs(scan.found) do list[#list + 1] = v end; CDB.results = list
   refresh()
   if scan.page < pages then C_Timer.After(0.2, legacyQuery) else finish() end
 end
@@ -166,7 +167,8 @@ end
 -- pedimos lo que dé, filtramos aquí (clase, tipo y nivel) y si deja de llegar más, terminamos.
 local function modernProcess()
   local res = C_AuctionHouse.GetBrowseResults() or {}
-  for _, r in ipairs(res) do
+  for i = (scan.idx or 0) + 1, #res do
+    local r = res[i]
     local k = r.itemKey
     if k and k.itemID then
       local link = ("item:%d::::::%d"):format(k.itemID, k.itemSuffix or 0)
@@ -174,19 +176,25 @@ local function modernProcess()
       addFound(full or link, r.minPrice, minLvl)
     end
   end
+  scan.idx = #res
   scan.seen = #res
+  -- lo encontrado se ve ya en la lista, sin esperar a que acabe
+  local list = {}
+  for _, v in pairs(scan.found) do list[#list + 1] = v end
+  CDB.results = list
 end
 local function watchdog()
   C_Timer.After(3, function()
     if scan and scan.mode == "modern" then
-      if GetTime() - (scan.last or 0) >= 2.5 then modernProcess(); finish() else watchdog() end
+      -- sin objetos nuevos en 3 s, o más de 45 s buscando: se acabó
+      if GetTime() - (scan.last or 0) >= 2.5 or GetTime() - scan.start > 45 then modernProcess(); finish() else watchdog() end
     end
   end)
 end
 local function modernStart()
   local lv = level()
   local cls = {{classID = 2}, {classID = 4}}
-  scan.last = GetTime()
+  scan.last, scan.start = GetTime(), GetTime()
   local ok = pcall(C_AuctionHouse.SendBrowseQuery, {searchString = "", sorts = {}, filters = {}, itemClassFilters = cls,
     minLevel = math.max(1, lv - BEHIND), maxLevel = lv + AHEAD})
   if not ok then pcall(C_AuctionHouse.SendBrowseQuery, {searchString = "", sorts = {}, filters = {}}) end
@@ -194,9 +202,9 @@ local function modernStart()
 end
 local function modernResults()
   if not scan then return end
-  scan.last = GetTime()
   local res = C_AuctionHouse.GetBrowseResults() or {}
-  scan.seen = #res
+  if #res > (scan.idx or 0) then scan.last = GetTime() end -- solo cuenta como progreso si llegan objetos nuevos
+  modernProcess()
   if refresh then refresh() end
   if C_AuctionHouse.HasFullBrowseResults() then modernProcess(); finish()
   else pcall(C_AuctionHouse.RequestMoreBrowseResults) end
@@ -274,15 +282,6 @@ refresh = function()
   for _, r in ipairs(rows) do r:Hide() end
   for _, l in pairs(labels) do l:Hide() end
   local lv = level()
-  if scan then
-    local l = label(1, "Mirando la casa de subastas…")
-    l:ClearAllPoints(); l:SetPoint("TOPLEFT", 8, -10)
-    local l2 = label(2, ("|cff9a8a7a%d objetos vistos%s · %d le valen al druida|r"):format(scan.seen or 0,
-      scan.total and (" de " .. scan.total) or "", (function() local n = 0; for _ in pairs(scan.found) do n = n + 1 end; return n end)()))
-    l2:ClearAllPoints(); l2:SetPoint("TOPLEFT", 8, -30)
-    content:SetHeight(60); win.scroll.Update()
-    return
-  end
   win.sub:SetText(("Druida feral · nivel %d · valor = Str + Agi + AP/2"):format(lv))
   local list = CDB.results or {}
   -- agrupar por hueco
@@ -346,10 +345,13 @@ refresh = function()
   end
   if ri == 0 then
     li = li + 1
-    local l = label(li, CDB.results and ("No hay nada a la venta que mejore lo que llevas (" .. #(CDB.results) .. " piezas de druida miradas).") or "Pulsa «Buscar» para mirar la casa de subastas.")
+    local l = label(li, scan and "Buscando… las piezas que mejoran lo que llevas irán saliendo aquí." or CDB.results and ("No hay nada a la venta que mejore lo que llevas (" .. #(CDB.results) .. " piezas de druida miradas).") or "Pulsa «Buscar» para mirar la casa de subastas.")
     l:ClearAllPoints(); l:SetPoint("TOPLEFT", 6, -6)
   end
-  if pending > 0 then setStatus(("Cargando datos de %d piezas…"):format(pending)) elseif CDB.at then
+  if scan then
+    local n = 0; for _ in pairs(scan.found) do n = n + 1 end
+    setStatus(("|cffe0c060Buscando…|r %d vistos · %d de druida"):format(scan.seen or 0, n))
+  elseif pending > 0 then setStatus(("Cargando datos de %d piezas…"):format(pending)) elseif CDB.at then
     setStatus(("Mirado a las %s%s"):format(date("%H:%M", CDB.at), (CDB.level and CDB.level ~= lv) and (" (con nivel " .. CDB.level .. ")") or ""))
   else setStatus("") end
   content:SetHeight(-y + 4)
@@ -384,7 +386,7 @@ local function onAH()
   local ah = ahFrame(); if not ah then return end
   if not win then build() end
   win:ClearAllPoints()
-  win:SetPoint("TOPRIGHT", ah, "TOPLEFT", -4, 0) -- a la izquierda: a la derecha va la Despensa
+  win:SetPoint("TOPLEFT", ah, "TOPRIGHT", 4, 0)
   win:SetHeight(math.max(420, ah:GetHeight() or 560))
   win.auto = true
   win:Show()
