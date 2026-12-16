@@ -1,2 +1,2 @@
-- Nuevo módulo Subasta portátil (F11 o /precio): busca el precio de cualquier cosa que haya visto Auctionator, sin estar en la subasta. Ficha con precio, cuándo se vio, precio de venta al vendedor, lo que tienes y el historial de los últimos días.
-- F11 se pone sola si está libre; si está ocupada, la cogerá en cuanto la liberes (al entrar al juego).
+- Subasta portátil al estilo de la AH: categorías a la izquierda (Weapons, Armor › Leather › Chest…, Consumables, Trade Goods, Recipes…), filtro de nivel y calidad, orden por nombre, nivel o precio.
+- Favoritos con estrella; se copian de la AH y se sincronizan con ella. Tus listas de Auctionator salen también a la izquierda.
