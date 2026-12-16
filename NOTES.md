@@ -1,2 +1,1 @@
-- Portales: la moneda abre el comercio aunque el nombre venga con otras mayúsculas o reino; también vale si tienes a esa persona en el objetivo.
-- Portales: si no puede comerciar, dice el motivo exacto (no está en el grupo, demasiado lejos o el cliente no lo permite).
+- Portales: auto invitar ahora tiene tres modos (siempre / si no hay otros / no). Por defecto, siempre: invita aunque ya tengas gente en el grupo.

@@ -84,6 +84,13 @@ local function invite(name) local f = (C_PartyInfo and C_PartyInfo.InviteUnit) o
 local function kick(short) local f = (C_PartyInfo and C_PartyInfo.UninviteUnit) or UninviteUnit; if f and unitFor(short) then pcall(f, short) end end
 local function money(c) return UI.Money(c or 0, 12) end
 
+-- auto invitar: "siempre" · "solo" (solo si tu grupo es solo de clientes) · "no"
+local MODES = {siempre = "siempre", solo = "si no hay otros", no = "no"}
+local NEXT = {siempre = "solo", solo = "no", no = "siempre"}
+local function inviteMode()
+  if not DB.inviteMode then DB.inviteMode = (DB.autoInvite == false) and "no" or "siempre" end
+  return DB.inviteMode
+end
 local function inGroupWithOthers()
   if not (IsInGroup and IsInGroup()) then return false end
   for i = 1, (GetNumGroupMembers and GetNumGroupMembers() or 0) do
@@ -107,9 +114,10 @@ local function onRequest(msg, author, guid, chan)
   if #queue >= 6 then return end
   q = {name = author, short = short, class = cls, dest = dest, kind = kind, status = "invitado", t = GetTime(), msg = msg, chan = chan}
   table.insert(queue, q)
-  if inGroupWithOthers() then q.status = "estás en grupo"
-  elseif DB.autoInvite ~= false then invite(author)
-  else q.status = "sin invitar" end
+  local mode = inviteMode()
+  if mode == "no" then q.status = "sin invitar"
+  elseif mode == "solo" and inGroupWithOthers() then q.status = "estás en grupo"
+  else invite(author) end
   if DB.sound ~= false and PlaySound and SOUNDKIT then pcall(PlaySound, SOUNDKIT.READY_CHECK or 8960) end
   if refresh then refresh() end
 end
@@ -402,7 +410,7 @@ local function refreshWin()
   for i, r in ipairs(win.rows) do if queue[i] then paintRow(r, queue[i], i) else r:Hide() end end
   win.qlabel:SetText("Cola · " .. #queue .. (#queue == 0 and "   (nadie ha pedido nada)" or ""))
   win.state:SetText(DB.enabled == false and "Apagado" or (inCity() and "Escuchando" or "Fuera de capital"))
-  win.autoBtn:SetText("Auto invitar: " .. (DB.autoInvite ~= false and "sí" or "no"))
+  win.autoBtn:SetText("Invitar: " .. MODES[inviteMode()])
   win.onBtn:SetText(DB.enabled == false and "Encender" or "Apagar")
   win.miniBtn:SetText("Ventanita: " .. (DB.mini ~= false and "sí" or "no"))
   local d = day()
@@ -431,8 +439,9 @@ local function build()
   local body = win.body
   local top = CreateFrame("Frame", nil, body); top:SetPoint("TOPLEFT"); top:SetPoint("TOPRIGHT"); top:SetHeight(28)
   win.state = UI.Text(top, 11, true, {0.62, 0.88, 0.54}); win.state:SetPoint("LEFT", 12, 0)
-  win.autoBtn = UI.Button(top, "Auto invitar: sí", 110, 18, 9); win.autoBtn:SetPoint("LEFT", 120, 0)
-  win.autoBtn:SetScript("OnClick", function() DB.autoInvite = DB.autoInvite == false; refresh() end)
+  win.autoBtn = UI.Button(top, "Invitar: siempre", 128, 18, 9); win.autoBtn:SetPoint("LEFT", 112, 0)
+  win.autoBtn:SetScript("OnClick", function() DB.inviteMode = NEXT[inviteMode()]; refresh() end)
+  tip(win.autoBtn, "Auto invitar", "Clic para cambiar:\n|cffffffffsiempre|r: invita aunque ya tengas gente en el grupo.\n|cffffffffsi no hay otros|r: solo si estás solo o con clientes del addon.\n|cffffffffno|r: nunca; invitas tú (clic derecho en el renglón).")
   win.onBtn = UI.Button(top, "Apagar", 70, 18, 9); win.onBtn:SetPoint("RIGHT", -10, 0)
   win.onBtn:SetScript("OnClick", function() DB.enabled = DB.enabled == false; refresh() end)
   win.miniBtn = UI.Button(top, "Ventanita: sí", 100, 18, 9); win.miniBtn:SetPoint("RIGHT", win.onBtn, "LEFT", -6, 0)
