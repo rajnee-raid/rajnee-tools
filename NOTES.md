@@ -1,1 +1,1 @@
-- Portales: oro por hora de la sesión (media desde que la empiezas) en la ventanita, en la ventana y en el resumen final.
+- Portales: detecta «compro portal UC» y peticiones en español (compro, pago, alguien, mago…), las que llevan «?» y cualquier «portal + destino».

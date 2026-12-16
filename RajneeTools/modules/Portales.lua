@@ -34,15 +34,19 @@ local function parse(msg)
   -- palabras enteras: «report» o «support» no son un portal
   local wantsPort = hasWord(t, "port") or hasWord(t, "ports") or hasWord(t, "portal") or hasWord(t, "portals") or hasWord(t, "teleport")
   local wantsWater = hasWord(t, "water") or hasWord(t, "agua") or hasWord(t, "drinks") or hasWord(t, "mage water")
-  local asks = t:find("wtb") or t:find("lf") or t:find("need") or t:find("any mage") or t:find("anyone") or t:find("can i get")
-    or t:find("busco") or t:find("necesito") or t:find("quiero") or t:find("%?") or t:find("pls") or t:find("please")
-    or t:find("mage") or t:find("^%s*port") or t:find("^%s*portal")
-  if not (wantsPort or wantsWater) or not asks then return end
+  if not (wantsPort or wantsWater) then return end
   local dest
   for _, d in ipairs(DEST) do
     for _, w in ipairs(d.words) do if hasWord(t, w) then dest = d.key; break end end
     if dest then break end
   end
+  local ASK = {"wtb", "lf", "lfm", "need", "anyone", "any mage", "can i get", "can someone", "buy", "buying", "pay", "paying",
+    "pls", "plz", "please", "mage", "mago", "compro", "compra", "comprar", "pago", "busco", "buscando", "necesito",
+    "quiero", "alguien", "algun", "porfa", "x favor"}
+  local asks = msg:find("%?") or t:find("^%s*port") or t:find("^%s*teleport")
+  for _, w in ipairs(ASK) do if asks then break end; asks = hasWord(t, w) end
+  -- «portal UC» ya es una petición: con destino no hace falta más
+  if not asks and not (wantsPort and dest) then return end
   if wantsPort then return "portal", dest end
   return "agua"
 end
