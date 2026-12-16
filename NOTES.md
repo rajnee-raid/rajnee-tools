@@ -1,1 +1,2 @@
-- Portales: detecta «compro portal UC» y peticiones en español (compro, pago, alguien, mago…), las que llevan «?» y cualquier «portal + destino».
+- Portales: al completar un trade con alguien de la cola se marca el ✓ solo.
+- Portales: con el ✓ de un portal, sale del grupo cuando lo cruza (o al minuto y medio), no a los 10 s.

@@ -121,7 +121,20 @@ local function remove(q, done)
     local d = day()
     if q.kind == "agua" then d.water = d.water + 1; if CDB.session then CDB.session.water = CDB.session.water + 1 end
     else d.portals = d.portals + 1; if CDB.session then CDB.session.portals = CDB.session.portals + 1 end end
-    C_Timer.After(10, function() kick(q.short) end)
+    if q.kind == "agua" or not UnitIsVisible then
+      C_Timer.After(10, function() kick(q.short) end)
+    else
+      -- portal: lo saco cuando lo cruce (deja de estar a la vista) o, como mucho, al minuto y medio
+      local waited = 0
+      local function check()
+        local u = unitFor(q.short)
+        if not u then return end
+        waited = waited + 3
+        if not UnitIsVisible(u) or waited >= 90 then C_Timer.After(2, function() kick(q.short) end)
+        else C_Timer.After(3, check) end
+      end
+      C_Timer.After(5, check)
+    end
   else
     kick(q.short)
   end
@@ -199,7 +212,7 @@ local function clientRow(parent, h, fs)
   r.n:SetPoint("RIGHT", r.d, "LEFT", -4, 0)
   r.m = UI.Text(r, fs - 2, false, {0.72, 0.68, 0.6}); r.m:SetPoint("BOTTOMLEFT", 6, 3); r.m:SetPoint("RIGHT", r, "RIGHT", -6, 0)
   r.m:SetJustifyH("LEFT"); r.m:SetWordWrap(false)
-  tip(r.ok, "Hecho", "Ya le has hecho el portal (o le has dado el agua). Cuenta en la sesión y sale del grupo en 10 s.")
+  tip(r.ok, "Hecho", "Se marca solo al completar un trade con esta persona. Cuenta en la sesión y sale del grupo al cruzar el portal (agua: en 10 s).")
   tip(r.no, "Quitar", "No le haces nada (otro mago se adelantó, no contestó…). Sale de la cola y del grupo.")
   tip(r.tr, "Abrir comercio", "Abre la ventana de comercio con esta persona (para darle el agua o recibir el pago).")
   r:SetScript("OnEnter", function(self)
@@ -454,6 +467,7 @@ SlashCmdList.RAJNEEPORT = toggle
 -- Eventos
 -------------------------------------------------------------------------------
 local tradeWith, tradeMoney = nil, 0
+RT._portTrade = function(n, m) tradeWith, tradeMoney = n, m or 0; local q = find(n); if q then remove(q, true) end; return #queue end
 local ev = CreateFrame("Frame")
 for _, e in ipairs({"CHAT_MSG_CHANNEL", "CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_WHISPER", "GROUP_ROSTER_UPDATE",
   "TRADE_SHOW", "TRADE_MONEY_CHANGED", "TRADE_ACCEPT_UPDATE", "UI_INFO_MESSAGE", "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED"}) do
@@ -470,15 +484,20 @@ ev:SetScript("OnEvent", function(_, e, ...)
     for _, q in ipairs(queue) do if unitFor(q.short) then q.status = "en grupo" end end
     refresh()
   elseif e == "TRADE_SHOW" then
-    tradeWith = (TradeFrameRecipientNameText and TradeFrameRecipientNameText:GetText()) or UnitName("NPC"); tradeMoney = 0
+    tradeWith = UnitName("NPC") or (TradeFrameRecipientNameText and TradeFrameRecipientNameText:GetText()); tradeMoney = 0
   elseif e == "TRADE_MONEY_CHANGED" or e == "TRADE_ACCEPT_UPDATE" then
     tradeMoney = GetTargetTradeMoney and GetTargetTradeMoney() or tradeMoney
   elseif e == "UI_INFO_MESSAGE" then
     local _, text = ...
-    if text == ERR_TRADE_COMPLETE and tradeMoney and tradeMoney > 0 then
-      local d = day(); d.money = d.money + tradeMoney
-      if CDB.session then CDB.session.money = CDB.session.money + tradeMoney end
-      tradeMoney = 0
+    if text == ERR_TRADE_COMPLETE then
+      if tradeMoney and tradeMoney > 0 then
+        local d = day(); d.money = d.money + tradeMoney
+        if CDB.session then CDB.session.money = CDB.session.money + tradeMoney end
+      end
+      -- trade completado con alguien de la cola = ✓ automático
+      local q = tradeWith and find(tradeWith)
+      if q then remove(q, true) end
+      tradeMoney, tradeWith = 0, nil
       refresh()
     end
   else
