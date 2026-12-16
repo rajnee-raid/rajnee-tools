@@ -1,2 +1,2 @@
-- Subasta portátil al estilo de la AH: categorías a la izquierda (Weapons, Armor › Leather › Chest…, Consumables, Trade Goods, Recipes…), filtro de nivel y calidad, orden por nombre, nivel o precio.
-- Favoritos con estrella; se copian de la AH y se sincronizan con ella. Tus listas de Auctionator salen también a la izquierda.
+- Twink: la lista sale al momento con lo que Auctionator ya ha visto (precio y hace cuánto), sin tener que buscar. Funciona también fuera de la AH con /twink.
+- Twink: «Buscar» ya no se queda colgado: si una búsqueda no contesta en 4 s, pasa a la siguiente.

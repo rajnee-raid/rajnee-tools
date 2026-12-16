@@ -221,19 +221,71 @@ nextQuery = function()
   local q = QUERIES[scan.qi]
   local lv = level()
   local lo, hi = math.max(1, lv - BEHIND), lv + AHEAD
+  scan.waiting = true; scan.last = GetTime()
+  local ok, err
   if scan.mode == "legacy" then
-    if CanSendAuctionQuery and not CanSendAuctionQuery() then C_Timer.After(0.3, nextQuery) return end
-    scan.waiting = true
-    QueryAuctionItems("", lo, hi, scan.page, false, 0, false, false, q.filters)
+    if CanSendAuctionQuery and not CanSendAuctionQuery() then scan.waiting = false; C_Timer.After(0.3, nextQuery) return end
+    ok, err = pcall(QueryAuctionItems, "", lo, hi, scan.page, false, 0, false, false, q.filters)
   else
-    scan.waiting = true; scan.last = GetTime()
-    local qi = scan.qi
-    local ok, err = pcall(C_AuctionHouse.SendBrowseQuery, {searchString = "", sorts = {}, filters = {}, itemClassFilters = q.filters, minLevel = lo, maxLevel = hi})
-    if not ok then dbg("SendBrowseQuery: " .. tostring(err)) end
-    -- si no contesta en 5 s, a la siguiente
-    C_Timer.After(5, function() if scan and scan.qi == qi and scan.waiting and GetTime() - scan.last >= 4.5 then scan.waiting = false; dbg(q.name .. ": sin respuesta"); advance() end end)
+    ok, err = pcall(C_AuctionHouse.SendBrowseQuery, {searchString = "", sorts = {}, filters = {}, itemClassFilters = q.filters, minLevel = lo, maxLevel = hi})
   end
+  if not ok then dbg(q.name .. ": " .. tostring(err)); scan.waiting = false; advance() return end
   if refresh then refresh() end
+end
+
+-- vigilante: si una búsqueda deja de contestar 4 s, pasa a la siguiente (nunca se queda colgado)
+local function guard()
+  if not scan then return end
+  if scan.waiting and GetTime() - (scan.last or 0) > 4 then
+    dbg(QUERIES[scan.qi].name .. ": sin respuesta, sigo")
+    scan.waiting = false
+    if scan.mode == "modern" then pcall(modernProcess) end
+    advance()
+  end
+  if scan then C_Timer.After(1, guard) end
+end
+-------------------------------------------------------------------------------
+-- Sin escanear: lo que Auctionator ya vio (precio y antigüedad de su base de datos)
+-------------------------------------------------------------------------------
+local function auctionatorDB()
+  local root = _G.AUCTIONATOR_PRICE_DATABASE
+  if type(root) ~= "table" then return end
+  local realm = GetRealmName and GetRealmName() or ""
+  local best, bestN
+  for k, v in pairs(root) do
+    if type(v) == "table" and type(k) == "string" and not k:find("^__") then
+      if k:find(realm, 1, true) then return v end
+      local n = 0; for _ in pairs(v) do n = n + 1 end
+      if not bestN or n > bestN then best, bestN = v, n end
+    end
+  end
+  return best
+end
+local adb = {} -- lista desde Auctionator
+local function readAuctionator()
+  wipe(adb)
+  local db = auctionatorDB(); if not db then return 0 end
+  local get = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+  local d0 = Auctionator and Auctionator.Constants and Auctionator.Constants.SCAN_DAY_0
+  local now = d0 and math.floor((time() - d0) / 86400)
+  for key, e in pairs(db) do
+    local k = tostring(key)
+    local id = tonumber(k:match("^%D*(%d+)"))
+    local suf = k:match("^%d+:(%-?%d+)$")
+    local price = type(e) == "number" and e or (type(e) == "table" and (e.m or e.l))
+    if id and price and price > 0 then
+      local _, _, _, loc, _, cls, sub = get(id)
+      if SLOTS[loc] and ((cls == 2 and WEAPON_OK[sub]) or (cls == 4 and ARMOR_OK[sub])) then
+        local age
+        if now and type(e) == "table" and type(e.h) == "table" then
+          local last; for d in pairs(e.h) do local n = tonumber(d); if n and (not last or n > last) then last = n end end
+          if last then age = now - last end
+        end
+        adb[#adb + 1] = {link = suf and ("item:%d::::::%s"):format(id, suf) or ("item:" .. id), price = price, age = age, adb = true}
+      end
+    end
+  end
+  return #adb
 end
 
 local function startScan()
@@ -245,6 +297,7 @@ local function startScan()
   dbg("modo " .. scan.mode)
   if win then win.scanBtn:SetText("Parar") end
   nextQuery()
+  C_Timer.After(1, guard)
 end
 
 -------------------------------------------------------------------------------
@@ -304,7 +357,12 @@ refresh = function()
   for _, l in pairs(labels) do l:Hide() end
   local lv = level()
   win.sub:SetText(("Druida feral · nivel %d · valor = Str + Agi + AP/2"):format(lv))
-  local list = CDB.results or {}
+  -- lo escaneado ahora manda; lo demás, de la base de Auctionator
+  local list, seenKey = {}, {}
+  local function key(l) local id, suf = l:match("item:(%d+):?[^:]*:?[^:]*:?[^:]*:?[^:]*:?[^:]*:?([^:|]*)"); return (id or l) .. ":" .. (suf or "") end
+  for _, it in ipairs(CDB.results or {}) do list[#list + 1] = it; seenKey[key(it.link)] = true end
+  if #adb == 0 then readAuctionator() end
+  for _, it in ipairs(adb) do if not seenKey[key(it.link)] then list[#list + 1] = it end end
   -- agrupar por hueco
   local bySlot, pending = {}, 0
   for _, it in ipairs(list) do
@@ -325,7 +383,7 @@ refresh = function()
       local inRange = minLvl == nil or (req <= lv + AHEAD)
       if g and sc > 0 and inRange and (win.all or g > 0) then
         bySlot[slot] = bySlot[slot] or {}
-        table.insert(bySlot[slot], {link = it.link, price = it.price, st = st, sc = sc, g = g, req = req, name = name, q = q, tex = tex})
+        table.insert(bySlot[slot], {link = it.link, price = it.price, st = st, sc = sc, g = g, req = req, name = name, q = q, tex = tex, adb = it.adb, age = it.age})
       end
     end
   end
@@ -353,7 +411,8 @@ refresh = function()
         r.icon:SetIcon(e.tex)
         local col = ITEM_QUALITY_COLORS and e.q and ITEM_QUALITY_COLORS[e.q]
         r.name:SetText((col and col.hex or "|cffffffff") .. (e.name or "?") .. "|r")
-        r.stats:SetText(statText(e.st))
+        local when = not e.adb and "|cff9fe08aen la AH ahora|r" or (e.age == nil and "" or e.age <= 0 and "|cff9a8a7avisto hoy|r" or ("|cff9a8a7avisto hace %d d|r"):format(e.age))
+        r.stats:SetText(statText(e.st) .. (when ~= "" and ("   " .. when) or ""))
         r.price:SetText(UI.Money(e.price, 11))
         local gs = (e.g % 1 == 0) and ("%d"):format(e.g) or ("%.1f"):format(e.g)
         r.gain:SetText(e.g > 0 and ("+" .. gs) or ("|cff9a8a7a" .. gs .. "|r"))
@@ -367,7 +426,7 @@ refresh = function()
   end
   if ri == 0 then
     li = li + 1
-    local l = label(li, scan and "Buscando… las piezas que mejoran lo que llevas irán saliendo aquí." or CDB.results and ("No hay nada a la venta que mejore lo que llevas (" .. #(CDB.results) .. " piezas de druida miradas).") or "Pulsa «Buscar» para mirar la casa de subastas.")
+    local l = label(li, scan and "Buscando… las piezas que mejoran lo que llevas irán saliendo aquí." or #list > 0 and ("Nada de lo visto en la AH mejora lo que llevas (" .. #list .. " piezas de druida miradas).") or "Auctionator aún no tiene precios de equipo. Abre la AH y pulsa «Buscar».")
     l:ClearAllPoints(); l:SetPoint("TOPLEFT", 6, -6)
   end
   if scan then
@@ -387,7 +446,7 @@ local function build()
   local top = CreateFrame("Frame", nil, body); top:SetPoint("TOPLEFT"); top:SetPoint("TOPRIGHT"); top:SetHeight(30)
   win.scanBtn = UI.Button(top, "Buscar", 80, 20, 11); win.scanBtn:SetPoint("LEFT", 8, 0)
   win.scanBtn:SetScript("OnClick", startScan)
-  win.scanBtn.tip = "Mira en la casa de subastas todas las armas y armaduras que puede llevar un druida, desde " .. BEHIND .. " niveles por debajo hasta " .. AHEAD .. " por encima del tuyo."
+  win.scanBtn.tip = "La lista ya sale con lo que Auctionator ha visto. «Buscar» (con la AH abierta) lo actualiza con lo que hay ahora mismo: mira en la casa de subastas todas las armas y armaduras que puede llevar un druida, desde " .. BEHIND .. " niveles por debajo hasta " .. AHEAD .. " por encima del tuyo."
   win.allBtn = UI.Button(top, "Solo mejoras", 96, 20, 10); win.allBtn:SetPoint("LEFT", win.scanBtn, "RIGHT", 6, 0)
   win.allBtn:SetScript("OnClick", function() win.all = not win.all; win.allBtn:SetText(win.all and "Todo" or "Solo mejoras"); refresh() end)
   win.status = UI.Text(top, 10, false, C.dim); win.status:SetPoint("LEFT", win.allBtn, "RIGHT", 8, 0); win.status:SetPoint("RIGHT", -8, 0); win.status:SetJustifyH("LEFT")
@@ -428,7 +487,7 @@ for _, e in ipairs({"AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "AUCTION_ITEM_
 local pend
 ev:SetScript("OnEvent", function(_, e)
   if e == "AUCTION_HOUSE_SHOW" then C_Timer.After(0.3, function() pcall(onAH) end) return end
-  if e == "AUCTION_HOUSE_CLOSED" then scan = nil; if win and win.auto then win:Hide(); win.auto = false end; if win then win.scanBtn:SetText("Buscar") end return end
+  if e == "AUCTION_HOUSE_CLOSED" then C_Timer.After(1, function() wipe(adb) end); scan = nil; if win and win.auto then win:Hide(); win.auto = false end; if win then win.scanBtn:SetText("Buscar") end return end
   if e == "AUCTION_ITEM_LIST_UPDATE" then if scan and scan.mode == "legacy" then legacyPage() end return end
   if e == "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED" or e == "AUCTION_HOUSE_BROWSE_RESULTS_ADDED" then
     if scan and scan.mode == "modern" then modernResults() end return
