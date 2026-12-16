@@ -72,8 +72,9 @@ local function readOwnedModern()
   for _, a in ipairs(list) do
     local q = a.quantity or 1
     if a.status == 1 then
+      -- vendida: el importe ya es el total que te llega (el «Incoming Amount» de la AH), sin multiplicar ni descontar
       local v = a.buyoutAmount or a.bidAmount or 0
-      sold[#sold + 1] = {amt = math.floor(v * q * CUT), at = time()}
+      sold[#sold + 1] = {amt = math.floor(v), at = time()}
     else
       local v = a.buyoutAmount or a.bidAmount or 0
       active = active + math.floor(v * q * CUT)

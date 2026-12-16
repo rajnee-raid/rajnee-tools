@@ -1,1 +1,1 @@
-- Oro: /oro debug enseña de dónde sale cada cifra (cartas con dinero y cada subasta tuya con estado, cantidad y precios). /oro reset borra lo apuntado.
+- Oro: lo vendido ya no se multiplica por la cantidad (la AH da el total que te llega). Arreglado el «vendido sin llegar» inflado.
