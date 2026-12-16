@@ -4,6 +4,8 @@ local RT = RajneeTools
 RT:ModuleBody("precios", function()
 local UI, C = RT.UI, RT.C
 local DB
+-- este cliente solo trae la versión C_Item de estas funciones
+local function GetItemInfo(x) local f = (C_Item and C_Item.GetItemInfo) or _G.GetItemInfo; if f then return f(x) end end
 
 
 -------------------------------------------------------------------------------
@@ -216,9 +218,7 @@ end
 -------------------------------------------------------------------------------
 local function ahKey(id) return {itemID = id, itemLevel = 0, itemSuffix = 0, battlePetSpeciesID = 0} end
 local function setFav(id, on)
-  DB.favs[id] = on or nil
-  -- y también en la subasta (si este cliente tiene favoritos)
-  if C_AuctionHouse and C_AuctionHouse.SetFavoriteItem then pcall(C_AuctionHouse.SetFavoriteItem, ahKey(id), on and true or false) end
+  DB.favs[id] = on or nil -- solo aquí: nunca se tocan los favoritos de la AH
 end
 -- copiar los favoritos (estrella) de la subasta
 local function importAHFavs(quiet)
@@ -551,7 +551,7 @@ local function build()
   tcontent = win.tscroll.child; tcontent:SetWidth(TREE_W - 8)
   local imp = UI.Button(body, "Copiar favoritos de la AH", TREE_W, 20, 10); imp:SetPoint("BOTTOMLEFT", 6, 30)
   imp:SetScript("OnClick", function() importAHFavs(false); refresh() end)
-  imp.tip = "Copia aquí los objetos que tienes con estrella en la casa de subastas. Las estrellas que pongas aquí también se ponen allí."
+  imp.tip = "Copia aquí los objetos que tienes con estrella en la casa de subastas. Solo los lee: nunca cambia los favoritos de la AH."
   left:SetPoint("BOTTOMLEFT", 6, 54)
   -- centro: lista
   win.title2 = UI.Text(body, 12, true, C.accent); win.title2:SetPoint("TOPLEFT", TREE_W + 18, -38)

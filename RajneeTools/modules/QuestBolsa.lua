@@ -8,6 +8,7 @@ RT:ModuleBody("questbolsa", function()
 
 local DB
 local ADDON = "RajneeTools"
+local function GetItemInfo(x) local f = (C_Item and C_Item.GetItemInfo) or _G.GetItemInfo; if f then return f(x) end end
 
 local ST = {
   SOBRA = {order = 1, label = "Se puede tirar", color = {1, 0.35, 0.35}},

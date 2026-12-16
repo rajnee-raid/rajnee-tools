@@ -6,6 +6,8 @@ local RT = RajneeTools
 RT:ModuleBody("twink", function()
 local UI, C = RT.UI, RT.C
 local CDB
+-- este cliente solo trae la versión C_Item de estas funciones
+local function GetItemInfo(x) local f = (C_Item and C_Item.GetItemInfo) or _G.GetItemInfo; if f then return f(x) end end
 
 local AHEAD = 5      -- niveles por delante que también enseña
 local BEHIND = 6     -- y por detrás

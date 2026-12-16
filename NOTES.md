@@ -1,2 +1,2 @@
-- Twink: la lista sale al momento con lo que Auctionator ya ha visto (precio y hace cuánto), sin tener que buscar. Funciona también fuera de la AH con /twink.
-- Twink: «Buscar» ya no se queda colgado: si una búsqueda no contesta en 4 s, pasa a la siguiente.
+- Arreglado: la Subasta portátil y Twink usaban una función que este cliente no tiene (GetItemInfo): miles de errores, ningún nombre y ninguna pieza. Ahora usan C_Item.
+- Subasta portátil: ya no toca nunca los favoritos de la AH; solo los lee para copiarlos.
