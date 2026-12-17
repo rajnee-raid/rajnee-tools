@@ -952,6 +952,19 @@ if RT.IsRajnee() and not DB.fill3 then
     if name == "Arcano" or name == "Escarcha" or name:find("^Talentos") then p["ALT-3"] = {t = "spell", n = "First Aid"} end
   end
 end
+-- Alt-3 funciona ya, sin tener que volver a aplicar el perfil (solo si la tecla está libre)
+if RT.IsRajnee() and not DB.bind3 then
+  C_Timer.After(5, function()
+    if InCombatLockdown() or DB.bind3 then return end
+    DB.bind3 = true
+    local cur = GetBindingAction("ALT-3")
+    if cur == nil or cur == "" then
+      if SetBindingSpell("ALT-3", "First Aid") then SaveBindings(GetCurrentBindingSet and GetCurrentBindingSet() or 1); RT:Print("Alt+3 abre First Aid.") end
+    else
+      RT:Print("Alt+3 ya está ocupada (" .. cur .. "): aplica tu perfil en Teclas para que pase a First Aid.")
+    end
+  end)
+end
 mountName = DB.mount
 
 local mig = CreateFrame("Frame")

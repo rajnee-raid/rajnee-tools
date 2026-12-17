@@ -144,6 +144,16 @@ RT._vendasTest = function()
   return table.concat(o, "\n")
 end
 
+SLASH_RAJNEEVENDAS1 = "/vendas"
+SlashCmdList.RAJNEEVENDAS = function()
+  local shown = TradeSkillFrame and TradeSkillFrame:IsShown()
+  local name = GetTradeSkillLine and GetTradeSkillLine()
+  RT:Print(("vendas: ventana de profesión %s · profesión «%s» · recetas %d · First Aid %s · ProfessionsFrame %s"):format(
+    shown and "abierta" or "cerrada", tostring(name), GetNumTradeSkills and GetNumTradeSkills() or -1, isFirstAid() and "sí" or "no",
+    (ProfessionsFrame and ProfessionsFrame:IsShown()) and "abierta" or "no"))
+  if shown then if not win then build() end; win:ClearAllPoints(); win:SetPoint("TOPLEFT", TradeSkillFrame, "TOPRIGHT", -30, -12); win:Show(); refresh() end
+end
+
 local ev = CreateFrame("Frame")
 for _, e in ipairs({"TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE", "TRADE_SKILL_CLOSE", "GET_ITEM_INFO_RECEIVED"}) do pcall(ev.RegisterEvent, ev, e) end
 local pend

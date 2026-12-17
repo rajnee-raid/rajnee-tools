@@ -1,2 +1,2 @@
-- Teclas: las barras 8, 9 y 10 no existen para el addon: ni las lee, ni las vacía, ni les cambia teclas. Solo la 7 se queda vacía.
-- Teclas: First Aid en Alt+3.
+- Teclas: Alt+3 pasa a First Aid al entrar al juego, sin tener que volver a aplicar el perfil (si la tecla está libre; si no, avisa).
+- Vendas: /vendas abre la ventanita a mano y dice en el chat qué ve el addon (para encontrar el fallo si no sale sola).
