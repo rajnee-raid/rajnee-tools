@@ -1,1 +1,1 @@
-- Vendas: funciona también cuando la ventana de profesión es de otro addon. En ese caso sale suelta (arrástrala y recuerda dónde la dejas).
+- Vendas: funciona con la ventana de profesiones nueva de Blizzard (la que trae tu cliente), pegada a su derecha.

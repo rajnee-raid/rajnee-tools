@@ -10,7 +10,17 @@ local win, rows, refresh = nil, {}, nil
 
 -- no depende de la ventana de Blizzard: otros addons (como el de tu captura) la sustituyen
 local tradeOpen = false
+-- ventana de profesiones nueva (ProfessionsFrame + C_TradeSkillUI), la que trae tu cliente
+local function modernOpen()
+  return ProfessionsFrame and ProfessionsFrame:IsShown() and C_TradeSkillUI and C_TradeSkillUI.GetAllRecipeIDs
+end
+local function modernName()
+  if not (C_TradeSkillUI and C_TradeSkillUI.GetBaseProfessionInfo) then return end
+  local ok, p = pcall(C_TradeSkillUI.GetBaseProfessionInfo)
+  return ok and p and p.professionName
+end
 local function isFirstAid()
+  if modernOpen() then local n = modernName(); return n == "First Aid" or n == "Primeros auxilios" end
   if not GetTradeSkillLine then return false end
   if not tradeOpen and not (TradeSkillFrame and TradeSkillFrame:IsShown()) then return false end
   local name = GetTradeSkillLine()
@@ -28,8 +38,35 @@ local function money(c, size)
   return UI.Money(c, size or 10)
 end
 
+-- recetas de la ventana nueva
+local function modernRecipes()
+  local out = {}
+  for _, rid in ipairs(C_TradeSkillUI.GetAllRecipeIDs() or {}) do
+    local info = C_TradeSkillUI.GetRecipeInfo(rid)
+    if info and info.learned then
+      local ok, sch = pcall(C_TradeSkillUI.GetRecipeSchematic, rid, false)
+      if ok and sch and sch.outputItemID then
+        local reag = {}
+        for _, slot in ipairs(sch.reagentSlotSchematics or {}) do
+          local r = slot.reagents and slot.reagents[1]
+          local basic = slot.reagentType == nil or slot.reagentType == 1 or (Enum and Enum.CraftingReagentType and slot.reagentType == Enum.CraftingReagentType.Basic)
+          if r and r.itemID and basic and (slot.required ~= false) then
+            local rlink = "item:" .. r.itemID
+            reag[#reag + 1] = {name = (GetItemInfo(r.itemID)) or (C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(r.itemID)), link = rlink, need = slot.quantityRequired or 1, id = r.itemID}
+          end
+        end
+        local link = "item:" .. sch.outputItemID
+        local made = ((sch.quantityMin or 1) + (sch.quantityMax or sch.quantityMin or 1)) / 2
+        out[#out + 1] = {name = info.name, link = link, tex = info.icon, made = made, reag = reag, sell = sellOf(link)}
+      end
+    end
+  end
+  return out
+end
+
 -- recetas de la profesión abierta, con lo que cuesta y lo que da
 local function recipes()
+  if modernOpen() then return modernRecipes() end
   local out = {}
   for i = 1, (GetNumTradeSkills and GetNumTradeSkills() or 0) do
     local name, kind = GetTradeSkillInfo(i)
@@ -132,10 +169,12 @@ local function build()
   win:SetScript("OnShow", refresh)
 end
 
-local function onTrade()
-  if not isFirstAid() then if win then win:Hide() end return end
+local function place()
   if not win then build() end
-  if TradeSkillFrame and TradeSkillFrame:IsShown() then
+  if modernOpen() then
+    win.docked = true
+    win:ClearAllPoints(); win:SetPoint("TOPLEFT", ProfessionsFrame, "TOPRIGHT", 4, 0)
+  elseif TradeSkillFrame and TradeSkillFrame:IsShown() then
     win.docked = true
     win:ClearAllPoints(); win:SetPoint("TOPLEFT", TradeSkillFrame, "TOPRIGHT", -30, -12)
   else
@@ -146,6 +185,11 @@ local function onTrade()
     if pos then win:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]) else win:SetPoint("TOPLEFT", UIParent, "CENTER", 260, 260) end
   end
   win:Show(); refresh()
+end
+
+local function onTrade()
+  if not isFirstAid() then if win then win:Hide() end return end
+  place()
 end
 
 RT.Vendas = {refresh = function() if win then refresh() end end}
@@ -160,21 +204,19 @@ SLASH_RAJNEEVENDAS1 = "/vendas"
 SlashCmdList.RAJNEEVENDAS = function()
   local shown = TradeSkillFrame and TradeSkillFrame:IsShown()
   local name = GetTradeSkillLine and GetTradeSkillLine()
-  RT:Print(("vendas: ventana de profesión %s · profesión «%s» · recetas %d · First Aid %s · ProfessionsFrame %s"):format(
-    shown and "abierta" or "cerrada", tostring(name), GetNumTradeSkills and GetNumTradeSkills() or -1, isFirstAid() and "sí" or "no",
-    (ProfessionsFrame and ProfessionsFrame:IsShown()) and "abierta" or "no"))
-  if not win then build() end
-  if shown then win:ClearAllPoints(); win:SetPoint("TOPLEFT", TradeSkillFrame, "TOPRIGHT", -30, -12) else win.docked = false end
-  win:Show(); refresh()
+  RT:Print(("vendas: TradeSkillFrame %s · «%s» · ProfessionsFrame %s · «%s» · recetas %d · First Aid %s"):format(
+    shown and "abierta" or "cerrada", tostring(name), modernOpen() and "abierta" or "no", tostring(modernName()),
+    #recipes(), isFirstAid() and "sí" or "no"))
+  place()
 end
 
 local ev = CreateFrame("Frame")
-for _, e in ipairs({"TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE", "TRADE_SKILL_CLOSE", "GET_ITEM_INFO_RECEIVED"}) do pcall(ev.RegisterEvent, ev, e) end
+for _, e in ipairs({"TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_CLOSE", "GET_ITEM_INFO_RECEIVED"}) do pcall(ev.RegisterEvent, ev, e) end
 local pend
 ev:SetScript("OnEvent", function(_, e)
   if e == "TRADE_SKILL_SHOW" then tradeOpen = true; C_Timer.After(0.25, function() pcall(onTrade) end) return end
   if e == "TRADE_SKILL_CLOSE" then tradeOpen = false; if win then win:Hide() end return end
-  if e == "TRADE_SKILL_UPDATE" then
+  if e == "TRADE_SKILL_UPDATE" or e == "TRADE_SKILL_LIST_UPDATE" then
     -- cambiar de profesión con la ventana abierta
     if not pend then pend = true; C_Timer.After(0.3, function() pend = false; pcall(onTrade) end) end
     return
