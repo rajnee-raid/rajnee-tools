@@ -1,1 +1,2 @@
-- Vendas: funciona con la ventana de profesiones nueva de Blizzard (la que trae tu cliente), pegada a su derecha.
+- Nuevo módulo Flip (/flip): oportunidades en la AH ordenadas por retorno, inversión y fiabilidad. Pestañas Mejores, Flips, Vendedor, Desencantar, Craftear y Ventas.
+- Datos de precios de EU · PvP · Horda incluidos en el addon: Data by Umbral Market (umbralmarket.com/forever), 14 días de historial y ventas por día. Tu Auctionator manda si escaneas hoy.

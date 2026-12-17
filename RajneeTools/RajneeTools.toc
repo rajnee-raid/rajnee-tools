@@ -2,7 +2,8 @@
 ## Title: |cffd4a24cRajnee|r Tools
 ## Notes: Las herramientas de Rajnee para WoW Forever: Grimorio, QuestBolsa y Despensa en un solo addon. /rt
 ## Author: Marc
-## Version: 1.28.4
+## Version: 1.29.0
+## X-Credits: Precios de la AH: Data by Umbral Market (https://umbralmarket.com/forever)
 ## IconTexture: Interface\AddOns\RajneeTools\media\icon
 ## AddonCompartmentFunc: RajneeTools_OnCompartmentClick
 ## OptionalDeps: Auctionator, TradeSkillMaster
@@ -12,6 +13,7 @@ Core.lua
 Skin.lua
 Modules.lua
 UI.lua
+data\Market.lua
 modules\QBData.lua
 modules\QuestBolsa.lua
 modules\Grimorio.lua
@@ -31,4 +33,5 @@ modules\Twink.lua
 modules\Precios.lua
 modules\Oro.lua
 modules\Vendas.lua
+modules\Flip.lua
 modules\Teclas.lua

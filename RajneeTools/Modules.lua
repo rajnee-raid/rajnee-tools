@@ -83,6 +83,15 @@ RT:RegisterModule({
 })
 
 RT:RegisterModule({
+  key = "flip", embed = true, name = "Flip", icon = "Interface\\Icons\\INV_Misc_Coin_17",
+  tagline = "Oportunidades en la subasta con poca inversión y mucho retorno",
+  desc = "Usa el historial de precios de tu casa de subastas (EU · PvP · Horda), con los datos de Umbral Market que vienen con el addon (14 días de historial y ventas por día), más tu Auctionator cuando escaneas, y te ordena las oportunidades: Flips (lo que ahora está a menos del 70 % de su precio normal, para revender), Vendedor (lo que en la AH cuesta menos de lo que paga el vendedor: ganancia segura), Desencantar (verdes y azules que valen menos que sus materiales, con la tabla de WoW Forever por nivel requerido) y Craftear (tus recetas cuyo producto vale más que los materiales). «Mejores» las junta todas, ordenadas por retorno y fiabilidad. Ventas: lo que has vendido y lo que ganaste respecto a lo que pagaste. Nunca compra ni vende.",
+  cmds = {{"/flip", "Abrir o cerrar"}},
+  note = "Data by Umbral Market — umbralmarket.com/forever (precios de la AH de WoW Forever, se actualizan con cada versión del addon). Si escaneas hoy con Auctionator, su precio manda. Para Craftear, abre una vez cada profesión; los precios de vendedor (hilos, tintes…) se apuntan al abrir un vendedor.",
+  actions = function() return {{type = "button", label = "Abrir", fn = function() if RT.Flip then RT:OpenHere("RajneeFlipFrame", RT.Flip.toggle) end end}} end,
+})
+
+RT:RegisterModule({
   key = "vendas", name = "Vendas", icon = "Interface\\Icons\\INV_Misc_Bandage_12",
   tagline = "Cuándo sale a cuenta hacer vendas para el vendedor",
   desc = "Al abrir First Aid aparece al lado una ventanita: por cada venda, a partir de qué precio de la tela ganas dinero haciéndola y vendiéndola al vendedor (por ejemplo, Heavy Silk Bandage: gana si Silk Cloth < 2s). Si Auctionator tiene precio de la tela, también cuánto ganas o pierdes por venda.",
