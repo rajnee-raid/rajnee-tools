@@ -59,6 +59,7 @@ local DEFAULTS = {
     ["`"] = {t = "spell", n = "Counterspell"},
     ["ALT-1"] = {t = "spell", n = "Tailoring"},
     ["ALT-2"] = {t = "spell", n = "Enchanting"},
+    ["ALT-3"] = {t = "spell", n = "First Aid"},
   },
   ["Escarcha"] = {
     ["1"] = {t = "spell", n = "Fire Blast"},
@@ -113,6 +114,7 @@ local DEFAULTS = {
     ["`"] = {t = "spell", n = "Counterspell"},
     ["ALT-1"] = {t = "spell", n = "Tailoring"},
     ["ALT-2"] = {t = "spell", n = "Enchanting"},
+    ["ALT-3"] = {t = "spell", n = "First Aid"},
   },
 }
 
@@ -243,14 +245,16 @@ local BAR_FRAMES = {"MainActionBar", "MainMenuBar", "MultiBarBottomLeft", "Multi
 local FALLBACK = {
   [1] = {first = 1, prefix = "ACTIONBUTTON"}, [2] = {first = 61, prefix = "MULTIACTIONBAR1BUTTON"}, [3] = {first = 49, prefix = "MULTIACTIONBAR2BUTTON"},
   [4] = {first = 25, prefix = "MULTIACTIONBAR3BUTTON"}, [5] = {first = 37, prefix = "MULTIACTIONBAR4BUTTON"}, [6] = {first = 145, prefix = "MULTIACTIONBAR5BUTTON"},
-  [7] = {first = 157, prefix = "MULTIACTIONBAR6BUTTON"}, [8] = {first = 169, prefix = "MULTIACTIONBAR7BUTTON"},
+  [7] = {first = 157, prefix = "MULTIACTIONBAR6BUTTON"},
+  -- las barras 8, 9 y 10 no existen para el addon: ni se leen, ni se vacían, ni se les cambian teclas
 }
 local RULES = {
   [1] = "sin modificador", [2] = "Shift", [3] = "Ctrl", [4] = "Alt", [5] = "lo que no cabe", [6] = "lo que no cabe",
-  [7] = "se vacía (consumibles: los pones tú)", [8] = "se vacía (la llenas tú)", [9] = "se vacía (la llenas tú)",
+  [7] = "se vacía (consumibles: los pones tú)",
 }
 local FILL = {1, 2, 3, 4, 5, 6}        -- barras que rellena el addon
-local CLEAN = {7, 8, 9}                -- barras que deja vacías y sin teclas
+local CLEAN = {7}                      -- barra que deja vacía y sin teclas (8, 9 y 10: intocables)
+local MAX_BAR = 7
 
 local function buttonsOf(f, name)
   if f.actionButtons and #f.actionButtons > 0 then return f.actionButtons end
@@ -267,7 +271,7 @@ local function discoverBars()
     if f then
       local isMain = name == "MainMenuBar" or name == "MainActionBar"
       local idx = isMain and 1 or f.systemIndex
-      if idx and not res[idx] then
+      if idx and idx <= MAX_BAR and not res[idx] then
         local btns = buttonsOf(f, name)
         local slots, cmds = {}, {}
         for i, b in ipairs(btns) do
@@ -353,7 +357,7 @@ local function apply(prof, withBars)
   if withBars then
     local B = discoverBars()
     local plan, direct = planBars(prof)
-    -- barras 7, 8 y 9: sin iconos y sin teclas
+    -- barra 7: sin iconos y sin teclas
     for _, n in ipairs(CLEAN) do
       local b = B[n]
       if b then for i = 1, 12 do clearSlot(b.slots[i]); unbindCmd(b.cmds[i]) end end
@@ -713,7 +717,7 @@ end
 local preview
 local function showPreview()
   local p = prof(); if not p then return end
-  local NB = 9
+  local NB = MAX_BAR
   if not preview then
     preview = UI.Window("RajneeBarsPreview", 12 * 38 + 230, NB * 44 + 38 + 140, {title = "Así quedarán tus barras", icon = "Interface\\Icons\\INV_Misc_Key_03"})
     preview:SetFrameStrata("FULLSCREEN_DIALOG")
@@ -752,9 +756,9 @@ local function showPreview()
     end
   end
   local function list(t) local o = {}; for _, k in ipairs(t) do o[#o + 1] = short(k) end; return table.concat(o, ", ") end
-  local guessed = false; for n = 1, 9 do if B[n] and B[n].guessed then guessed = true end end
+  local guessed = false; for n = 1, MAX_BAR do if B[n] and B[n].guessed then guessed = true end end
   preview.info:SetText(
-    "|cffffffffBarras 7, 8 y 9:|r se quedan vacías y sin teclas, para que pongas tú lo que quieras.\n" ..
+    "|cffffffffBarra 7:|r se queda vacía y sin teclas, para que pongas tú lo que quieras. |cffffffffBarras 8, 9 y 10:|r el addon no las toca nunca.\n" ..
     (#cmds > 0 and ("|cffffffffAtajos sin barra|r (comandos): " .. list(cmds) .. "\n") or "") ..
     (#direct > 0 and ("|cffffffffNo caben en barras|r (atajo directo): " .. list(direct) .. "\n") or "") ..
     (#todo > 0 and ("|cffe0a070Pendientes|r (no se aplican): " .. list(todo) .. "\n") or "") ..
@@ -939,6 +943,13 @@ if RT.IsRajnee() and not DB.fill2 then
       p["ALT-1"] = {t = "spell", n = "Tailoring"}
       p["ALT-2"] = {t = "spell", n = "Enchanting"}
     end
+  end
+end
+-- First Aid en Alt-3 (diciembre 2026)
+if RT.IsRajnee() and not DB.fill3 then
+  DB.fill3 = true
+  for name, p in pairs(DB.profiles) do
+    if name == "Arcano" or name == "Escarcha" or name:find("^Talentos") then p["ALT-3"] = {t = "spell", n = "First Aid"} end
   end
 end
 mountName = DB.mount

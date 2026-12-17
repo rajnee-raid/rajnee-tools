@@ -1,1 +1,2 @@
-- Nuevo módulo Vendas: con First Aid abierto, al lado sale por cada venda a partir de qué precio de la tela ganas haciéndola para el vendedor, y con el precio de Auctionator cuánto ganas o pierdes por venda.
+- Teclas: las barras 8, 9 y 10 no existen para el addon: ni las lee, ni las vacía, ni les cambia teclas. Solo la 7 se queda vacía.
+- Teclas: First Aid en Alt+3.
