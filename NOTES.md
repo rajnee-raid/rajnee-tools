@@ -1,2 +1,1 @@
-- Flip: se abre solo pegado a la derecha de la AH (si lo cierras allí, recuerda que no lo quieres) y hay una pestaña «Flip» al lado de Despensa.
-- Flip, Twink: clic en un objeto lo busca directamente en la AH (con Auctionator en su pestaña Shopping; si no, con la búsqueda de Blizzard).
+- Precios de la AH actualizados (EU · PvP · Horda, datos de 2026-12-17 18:00 UTC). Data by Umbral Market.
