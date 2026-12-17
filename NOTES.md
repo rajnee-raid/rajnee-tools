@@ -1,1 +1,1 @@
-- Oro: lo vendido ya no se multiplica por la cantidad (la AH da el total que te llega). Arreglado el «vendido sin llegar» inflado.
+- Nuevo módulo Vendas: con First Aid abierto, al lado sale por cada venda a partir de qué precio de la tela ganas haciéndola para el vendedor, y con el precio de Auctionator cuánto ganas o pierdes por venda.

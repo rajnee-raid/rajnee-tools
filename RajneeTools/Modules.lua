@@ -83,6 +83,13 @@ RT:RegisterModule({
 })
 
 RT:RegisterModule({
+  key = "vendas", name = "Vendas", icon = "Interface\\Icons\\INV_Misc_Bandage_12",
+  tagline = "Cuándo sale a cuenta hacer vendas para el vendedor",
+  desc = "Al abrir First Aid aparece al lado una ventanita: por cada venda, a partir de qué precio de la tela ganas dinero haciéndola y vendiéndola al vendedor (por ejemplo, Heavy Silk Bandage: gana si Silk Cloth < 2s). Si Auctionator tiene precio de la tela, también cuánto ganas o pierdes por venda.",
+  note = "Pasa el ratón por una venda para ver el desglose: lo que paga el vendedor y lo que cuesta cada material.",
+})
+
+RT:RegisterModule({
   key = "oro", name = "Oro", icon = "Interface\\Icons\\INV_Misc_Coin_01",
   tagline = "Cuánto tendrás al cobrar lo vendido y si se vende todo",
   desc = "Encima de la casa de subastas y del buzón sale una barra: lo que tienes, lo que tendrás al cobrar lo ya vendido (correo sin recoger + ventas que aún no han llegado) y lo que tendrías si además se vendiera todo lo que tienes puesto. Pasa el ratón para ver el desglose. Ya descuenta el 5 % de la casa de subastas.",
