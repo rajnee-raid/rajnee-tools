@@ -1,2 +1,1 @@
-- Teclas: Alt+3 pasa a First Aid al entrar al juego, sin tener que volver a aplicar el perfil (si la tecla está libre; si no, avisa).
-- Vendas: /vendas abre la ventanita a mano y dice en el chat qué ve el addon (para encontrar el fallo si no sale sola).
+- Vendas: funciona también cuando la ventana de profesión es de otro addon. En ese caso sale suelta (arrástrala y recuerda dónde la dejas).

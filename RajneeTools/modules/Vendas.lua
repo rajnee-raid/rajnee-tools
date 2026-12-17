@@ -8,8 +8,11 @@ local function GetItemInfo(x) local f = (C_Item and C_Item.GetItemInfo) or _G.Ge
 local W, ROW_H = 300, 40
 local win, rows, refresh = nil, {}, nil
 
+-- no depende de la ventana de Blizzard: otros addons (como el de tu captura) la sustituyen
+local tradeOpen = false
 local function isFirstAid()
-  if not (GetTradeSkillLine and TradeSkillFrame and TradeSkillFrame:IsShown()) then return false end
+  if not GetTradeSkillLine then return false end
+  if not tradeOpen and not (TradeSkillFrame and TradeSkillFrame:IsShown()) then return false end
   local name = GetTradeSkillLine()
   return name == "First Aid" or name == "Primeros auxilios"
 end
@@ -120,7 +123,8 @@ refresh = function()
 end
 
 local function build()
-  win = UI.Window("RajneeVendasFrame", W, 200, {title = "Vendas al vendedor", sub = "A qué precio de tela sale a cuenta", icon = "Interface\\Icons\\INV_Misc_Bandage_12", noPoint = true})
+  RajneeToolsDB.vendas = RajneeToolsDB.vendas or {}
+  win = UI.Window("RajneeVendasFrame", W, 200, {title = "Vendas al vendedor", sub = "A qué precio de tela sale a cuenta", icon = "Interface\\Icons\\INV_Misc_Bandage_12", noPoint = true, db = RajneeToolsDB.vendas})
   win.empty = UI.Text(win.body, 11, false, C.dim); win.empty:SetPoint("TOPLEFT", 10, -10); win.empty:SetWidth(W - 20); win.empty:SetJustifyH("LEFT")
   win.empty:SetText("Cargando precios de venta…")
   local ft = UI.Footer(win, 22)
@@ -131,8 +135,16 @@ end
 local function onTrade()
   if not isFirstAid() then if win then win:Hide() end return end
   if not win then build() end
-  win:ClearAllPoints()
-  win:SetPoint("TOPLEFT", TradeSkillFrame, "TOPRIGHT", -30, -12)
+  if TradeSkillFrame and TradeSkillFrame:IsShown() then
+    win.docked = true
+    win:ClearAllPoints(); win:SetPoint("TOPLEFT", TradeSkillFrame, "TOPRIGHT", -30, -12)
+  else
+    -- la ventana de profesión es de otro addon: la mía va suelta, la puedes arrastrar y recuerda dónde la dejas
+    win.docked = false
+    local pos = RajneeToolsDB.vendas and RajneeToolsDB.vendas.pos
+    win:ClearAllPoints()
+    if pos then win:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]) else win:SetPoint("TOPLEFT", UIParent, "CENTER", 260, 260) end
+  end
   win:Show(); refresh()
 end
 
@@ -151,15 +163,17 @@ SlashCmdList.RAJNEEVENDAS = function()
   RT:Print(("vendas: ventana de profesión %s · profesión «%s» · recetas %d · First Aid %s · ProfessionsFrame %s"):format(
     shown and "abierta" or "cerrada", tostring(name), GetNumTradeSkills and GetNumTradeSkills() or -1, isFirstAid() and "sí" or "no",
     (ProfessionsFrame and ProfessionsFrame:IsShown()) and "abierta" or "no"))
-  if shown then if not win then build() end; win:ClearAllPoints(); win:SetPoint("TOPLEFT", TradeSkillFrame, "TOPRIGHT", -30, -12); win:Show(); refresh() end
+  if not win then build() end
+  if shown then win:ClearAllPoints(); win:SetPoint("TOPLEFT", TradeSkillFrame, "TOPRIGHT", -30, -12) else win.docked = false end
+  win:Show(); refresh()
 end
 
 local ev = CreateFrame("Frame")
 for _, e in ipairs({"TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE", "TRADE_SKILL_CLOSE", "GET_ITEM_INFO_RECEIVED"}) do pcall(ev.RegisterEvent, ev, e) end
 local pend
 ev:SetScript("OnEvent", function(_, e)
-  if e == "TRADE_SKILL_SHOW" then C_Timer.After(0.25, function() pcall(onTrade) end) return end
-  if e == "TRADE_SKILL_CLOSE" then if win then win:Hide() end return end
+  if e == "TRADE_SKILL_SHOW" then tradeOpen = true; C_Timer.After(0.25, function() pcall(onTrade) end) return end
+  if e == "TRADE_SKILL_CLOSE" then tradeOpen = false; if win then win:Hide() end return end
   if e == "TRADE_SKILL_UPDATE" then
     -- cambiar de profesión con la ventana abierta
     if not pend then pend = true; C_Timer.After(0.3, function() pend = false; pcall(onTrade) end) end
