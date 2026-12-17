@@ -1,2 +1,2 @@
-- Nuevo módulo Flip (/flip): oportunidades en la AH ordenadas por retorno, inversión y fiabilidad. Pestañas Mejores, Flips, Vendedor, Desencantar, Craftear y Ventas.
-- Datos de precios de EU · PvP · Horda incluidos en el addon: Data by Umbral Market (umbralmarket.com/forever), 14 días de historial y ventas por día. Tu Auctionator manda si escaneas hoy.
+- Flip: se abre solo pegado a la derecha de la AH (si lo cierras allí, recuerda que no lo quieres) y hay una pestaña «Flip» al lado de Despensa.
+- Flip, Twink: clic en un objeto lo busca directamente en la AH (con Auctionator en su pestaña Shopping; si no, con la búsqueda de Blizzard).

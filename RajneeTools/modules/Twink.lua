@@ -327,12 +327,7 @@ end
 local rows, content = {}, nil
 local ROW_H = 34
 
-local function searchAH(name)
-  if not name then return end
-  if BrowseName and AuctionFrameBrowse_Search then BrowseName:SetText(name); pcall(AuctionFrameBrowse_Search) return end
-  local sb = AuctionHouseFrame and AuctionHouseFrame.SearchBar
-  if sb and sb.SetSearchText then sb:SetSearchText(name); if sb.StartSearch then pcall(sb.StartSearch, sb) end end
-end
+local function searchAH(name) return RT.SearchAH(name) end
 
 local function header(i)
   local h = rows[i]

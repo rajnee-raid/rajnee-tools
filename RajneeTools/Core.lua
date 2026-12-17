@@ -2,7 +2,7 @@
 local ADDON = ...
 RajneeTools = RajneeTools or {}
 local RT = RajneeTools
-RT.version = "1.29.0"
+RT.version = "1.29.1"
 RT.media = "Interface\\AddOns\\" .. ADDON .. "\\media\\"
 RT.modules, RT.order, RT.bodies = {}, {}, {}
 RT.TAG = "|cffd4a24cRajnee|r |cffe8d5b0Tools|r"
@@ -189,6 +189,28 @@ local function bindF12(force)
   end
 end
 RT.BindF12 = bindF12
+-- buscar un objeto en la casa de subastas abierta: con Auctionator (pestaña Shopping) si está, si no con la búsqueda de Blizzard
+function RT.SearchAH(name)
+  if not name or name == "" then return false end
+  local open = (AuctionHouseFrame and AuctionHouseFrame:IsShown()) or (AuctionFrame and AuctionFrame:IsShown())
+  if not open then return false end
+  local A = Auctionator and Auctionator.API and Auctionator.API.v1
+  if A and A.MultiSearchExact and pcall(A.MultiSearchExact, "RajneeTools", {name}) then return true end
+  if AuctionHouseFrame and AuctionHouseFrame:IsShown() then
+    local sb = AuctionHouseFrame.SearchBar
+    if sb then
+      if AuctionHouseFrame.SetDisplayMode and AuctionHouseFrameDisplayMode then pcall(AuctionHouseFrame.SetDisplayMode, AuctionHouseFrame, AuctionHouseFrameDisplayMode.Buy) end
+      if sb.SetSearchText then sb:SetSearchText(name) elseif sb.SearchBox then sb.SearchBox:SetText(name) end
+      if sb.StartSearch then pcall(sb.StartSearch, sb) end
+      return true
+    end
+  end
+  if AuctionFrame and AuctionFrame:IsShown() and BrowseName and AuctionFrameBrowse_Search then
+    if AuctionFrameTab1 then pcall(AuctionFrameTab_OnClick, AuctionFrameTab1) end
+    BrowseName:SetText(name); pcall(AuctionFrameBrowse_Search); return true
+  end
+  return false
+end
 -- lo mismo para cualquier tecla: si está libre y la acción no tiene ya tecla, se pone (cada inicio de sesión)
 function RT.BindKey(key, action, label, warnFlag, force)
   if InCombatLockdown() or not SetBinding then return end

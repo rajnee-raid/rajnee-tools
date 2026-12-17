@@ -418,6 +418,11 @@ local SCOLS = {
   {key = "profit", label = "Beneficio", w = 130, align = "RIGHT"},
   {key = "when", label = "Cuándo", w = 120, align = "RIGHT"},
 }
+local function ahFrame()
+  if AuctionHouseFrame and AuctionHouseFrame:IsShown() then return AuctionHouseFrame end
+  if AuctionFrame and AuctionFrame:IsShown() then return AuctionFrame end
+end
+local closingAH = false
 local win, rows, heads = nil, {}, {}
 local tab, sortKey, sortDesc = "best", "score", true
 
@@ -471,11 +476,7 @@ local function tipFor(self)
   GameTooltip:Show()
 end
 
-local function searchAH(n)
-  local sb = AuctionHouseFrame and AuctionHouseFrame:IsShown() and AuctionHouseFrame.SearchBar
-  if sb and sb.SetSearchText then sb:SetSearchText(n); if sb.StartSearch then pcall(sb.StartSearch, sb) end return true end
-  if AuctionFrame and AuctionFrame:IsShown() and BrowseName and AuctionFrameBrowse_Search then BrowseName:SetText(n); pcall(AuctionFrameBrowse_Search) return true end
-end
+local function searchAH(n) return RT.SearchAH(n) end
 local function toList(n)
   local A = Auctionator and Auctionator.API and Auctionator.API.v1
   if not (A and A.CreateShoppingList) then RT:Print("necesito Auctionator para la lista.") return end
@@ -687,17 +688,59 @@ local function build()
   win.content = win.scroll.child; win.content:SetWidth(W - 24)
   win.empty = UI.Text(body, 12, false, C.dim); win.empty:SetPoint("TOPLEFT", 16, -74); win.empty:SetWidth(W - 40); win.empty:SetJustifyH("LEFT")
   win.foot = UI.Footer(win, 24)
+  win:SetScript("OnHide", function() if ahFrame() and not closingAH then DB.autoOpen = false end end)
   win:SetScript("OnShow", function()
     if #ids == 0 or not DB.builtAt or time() - DB.builtAt > 600 then buildMarket(); loadAll() end
     refresh()
   end)
+  win:HookScript("OnShow", function() if ahFrame() then DB.autoOpen = true end end)
 end
 
+-- con la subasta abierta, Flip va pegado a su derecha (y no se arrastra); sin ella, suelto donde lo dejaste
+local function place()
+  local ah = ahFrame()
+  win:ClearAllPoints()
+  if ah then
+    win.docked = true
+    win:SetPoint("TOPLEFT", ah, "TOPRIGHT", 4, 0)
+  else
+    win.docked = false
+    local pos = DB.pos
+    if pos then win:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]) else win:SetPoint("CENTER") end
+  end
+end
 local function toggle()
   if not win then build() end
-  if win:IsShown() then win:Hide() else win:Show() end
+  if win:IsShown() then win:Hide() else place(); win:Show() end
 end
 RT.Flip = {toggle = toggle}
+
+-- pestaña «Flip» al lado de la pestaña Despensa de la subasta
+local tabBtn
+local function makeTab()
+  local ah = ahFrame(); if not ah then return end
+  if not tabBtn then
+    tabBtn = CreateFrame("Button", nil, ah)
+    tabBtn:SetSize(74, 28)
+    UI.Solid(tabBtn, "BACKGROUND", C.bg, 0.96):SetAllPoints(); UI.Border(tabBtn, C.line)
+    tabBtn.t = UI.Text(tabBtn, 12, true, C.accent); tabBtn.t:SetPoint("CENTER"); tabBtn.t:SetText("Flip")
+    local hl = tabBtn:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 1, 1, 0.08)
+    tabBtn:SetScript("OnClick", toggle)
+  end
+  tabBtn:SetParent(ah); tabBtn:SetFrameLevel((ah:GetFrameLevel() or 1) + 6)
+  tabBtn:ClearAllPoints()
+  local tab = RT.despensaTab
+  if tab and tab:IsShown() then tabBtn:SetPoint("RIGHT", tab, "LEFT", -4, 0) else tabBtn:SetPoint("TOPLEFT", ah, "BOTTOMLEFT", 10, 2) end
+  tabBtn:Show()
+end
+local function onAHShow()
+  makeTab()
+  if DB.autoOpen ~= false then
+    if not win then build() end
+    place(); win:Show()
+  end
+end
+RT._flipRow = function(i) return rows[i or 1] end
 RT._flipTest = function(t)
   if not win then build() end; tab = t or "best"; win:Show(); buildMarket(); refresh()
   local o = {}
@@ -712,8 +755,16 @@ for _, e in ipairs({"AUCTION_HOUSE_CLOSED", "OWNED_AUCTIONS_UPDATED", "AUCTION_H
 local lastTotal
 local pend
 ev:SetScript("OnEvent", function(_, e, a1, a2)
-  if e == "AUCTION_HOUSE_CLOSED" then C_Timer.After(1.5, function() buildMarket(); if win and win:IsShown() then loadAll(); refresh() end end) return end
-  if e == "AUCTION_HOUSE_SHOW" then if C_AuctionHouse and C_AuctionHouse.QueryOwnedAuctions then C_Timer.After(1, function() pcall(C_AuctionHouse.QueryOwnedAuctions, {}) end) end return end
+  if e == "AUCTION_HOUSE_CLOSED" then
+    if win and win:IsShown() and win.docked then closingAH = true; win:Hide(); closingAH = false end
+    C_Timer.After(1.5, function() buildMarket() end)
+    return
+  end
+  if e == "AUCTION_HOUSE_SHOW" then
+    C_Timer.After(0.9, function() pcall(onAHShow) end)
+    if C_AuctionHouse and C_AuctionHouse.QueryOwnedAuctions then C_Timer.After(1, function() pcall(C_AuctionHouse.QueryOwnedAuctions, {}) end) end
+    return
+  end
   if e == "OWNED_AUCTIONS_UPDATED" then pcall(logSales); if win and win:IsShown() then refresh() end return end
   if e == "TRADE_SKILL_SHOW" or e == "TRADE_SKILL_LIST_UPDATE" then
     if not pend then pend = true; C_Timer.After(0.8, function() pend = false; pcall(cacheRecipes) end) end
