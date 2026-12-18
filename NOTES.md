@@ -1,2 +1,1 @@
-- Flip: tras el hotfix del 17 dic (hierbas x2 y Black Lotus extra), para hierbas, pociones, elixires y frascos solo cuenta el mercado desde el 18 dic. Hasta que haya varios días de datos nuevos no salen como flip.
-- Flip: el valor nunca pasa del valor de mercado de ahora. En el historial, una raya naranja marca el día del cambio.
+- Vendas: cada venda lleva a la derecha un recuadro con GANAS (verde) o PIERDES (rojo) y cuánto por venda. Ordenadas de más a menos ganancia.

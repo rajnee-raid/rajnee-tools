@@ -5,7 +5,8 @@ RT:ModuleBody("vendas", function()
 local UI, C = RT.UI, RT.C
 local function GetItemInfo(x) local f = (C_Item and C_Item.GetItemInfo) or _G.GetItemInfo; if f then return f(x) end end
 
-local W, ROW_H = 300, 40
+local W, ROW_H = 380, 40
+local RES_W = 92 -- columna de la derecha: lo que ganas o pierdes
 local win, rows, refresh = nil, {}, nil
 
 -- no depende de la ventana de Blizzard: otros addons (como el de tu captura) la sustituyen
@@ -94,8 +95,12 @@ local function row(i)
   r:SetHeight(ROW_H); r:SetPoint("TOPLEFT", 4, -4 - (i - 1) * (ROW_H + 2)); r:SetPoint("RIGHT", win.body, "RIGHT", -4, 0)
   r.bg = UI.Solid(r, "BACKGROUND", {1, 1, 1}, 0.03); r.bg:SetAllPoints()
   r.icon = UI.Icon(r, 26); r.icon:SetPoint("LEFT", 4, 0)
-  r.l1 = UI.Text(r, 10, false); r.l1:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 6, 1); r.l1:SetPoint("RIGHT", -4, 0); r.l1:SetJustifyH("LEFT"); r.l1:SetWordWrap(false)
-  r.l2 = UI.Text(r, 10, false); r.l2:SetPoint("BOTTOMLEFT", r.icon, "BOTTOMRIGHT", 6, -1); r.l2:SetPoint("RIGHT", -4, 0); r.l2:SetJustifyH("LEFT"); r.l2:SetWordWrap(false)
+  r.res = CreateFrame("Frame", nil, r); r.res:SetPoint("TOPRIGHT", -2, -2); r.res:SetPoint("BOTTOMRIGHT", -2, 2); r.res:SetWidth(RES_W)
+  r.resBg = UI.Solid(r.res, "BACKGROUND", {0, 0, 0}, 0.25); r.resBg:SetAllPoints()
+  r.resTop = UI.Text(r.res, 9, false, C.dim); r.resTop:SetPoint("TOP", 0, -3)
+  r.resVal = UI.Text(r.res, 13, true); r.resVal:SetPoint("BOTTOM", 0, 4)
+  r.l1 = UI.Text(r, 10, false); r.l1:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 6, 1); r.l1:SetPoint("RIGHT", r.res, "LEFT", -6, 0); r.l1:SetJustifyH("LEFT"); r.l1:SetWordWrap(false)
+  r.l2 = UI.Text(r, 10, false); r.l2:SetPoint("BOTTOMLEFT", r.icon, "BOTTOMRIGHT", 6, -1); r.l2:SetPoint("RIGHT", r.res, "LEFT", -6, 0); r.l2:SetJustifyH("LEFT"); r.l2:SetWordWrap(false)
   r:SetScript("OnEnter", function(self)
     if not self.d then return end
     local d = self.d
@@ -116,47 +121,51 @@ end
 
 refresh = function()
   if not win or not win:IsShown() then return end
-  local list = recipes()
-  local n = 0
-  for _, d in ipairs(list) do
+  -- calcular todas y ordenar por lo que ganas al vendedor (las que no tienen precio en la AH, al final)
+  local list = {}
+  for _, d in ipairs(recipes()) do
     if d.sell and d.sell > 0 and #d.reag > 0 then
-      n = n + 1
-      local r = row(n)
       d.sellTotal = math.floor(d.sell * d.made)
-      r.d = d
-      r.icon:SetIcon(d.tex)
-      -- precio límite: con un solo material, lo que puede costar cada unidad; con varios, el total
-      local lim, what
-      if #d.reag == 1 then
-        lim = math.floor(d.sellTotal / d.reag[1].need)
-        what = (d.reag[1].name or "?") .. " <"
-      else
-        lim = d.sellTotal; what = "Materiales <"
-      end
-      -- coste con Auctionator
+      if #d.reag == 1 then d.lim = math.floor(d.sellTotal / d.reag[1].need); d.what = (d.reag[1].name or "?") .. " <"
+      else d.lim = d.sellTotal; d.what = "Materiales <" end
       local cost, all = 0, true
       for _, x in ipairs(d.reag) do
         local p = RT:AHPrice(x.id, x.link)
         if p then cost = cost + p * x.need else all = false end
       end
       d.cost = all and cost or nil
-      r.l1:SetText(("|cffe8d5b0%s|r  |cff9a8a7a· vende %s|r"):format(d.name, money(d.sellTotal, 10)))
-      local tail
-      if d.cost then
-        local m = d.sellTotal - d.cost
-        local unit = #d.reag == 1 and RT:AHPrice(d.reag[1].id, d.reag[1].link)
-        tail = ("   |cff9a8a7aAH %s|r  %s"):format(money(unit or d.cost, 10),
-          m >= 0 and ("|cff9fe08a+" .. money(m, 10) .. "|r") or ("|cffe06a5a−" .. money(-m, 10) .. "|r"))
-      else
-        tail = "   |cff9a8a7asin precio AH|r"
-      end
-      r.l2:SetText(("Gana si %s |cffffd27f%s|r%s"):format(what, money(lim, 10), tail))
-      r:Show()
+      d.margin = d.cost and (d.sellTotal - d.cost) or nil
+      list[#list + 1] = d
     end
   end
-  for i = n + 1, #rows do rows[i]:Hide() end
-  win.empty:SetShown(n == 0)
-  win:SetHeight(math.max(90, 52 + n * (ROW_H + 2) + 30))
+  table.sort(list, function(a, b)
+    if (a.margin ~= nil) ~= (b.margin ~= nil) then return a.margin ~= nil end
+    if a.margin and b.margin and a.margin ~= b.margin then return a.margin > b.margin end
+    return (a.name or "") < (b.name or "")
+  end)
+  for n, d in ipairs(list) do
+    local r = row(n)
+    r.d = d
+    r.icon:SetIcon(d.tex)
+    r.l1:SetText(("|cffe8d5b0%s|r  |cff9a8a7a· vendedor %s|r"):format(d.name, money(d.sellTotal, 10)))
+    local unit = #d.reag == 1 and RT:AHPrice(d.reag[1].id, d.reag[1].link)
+    r.l2:SetText(("Gana si %s |cffffd27f%s|r%s"):format(d.what, money(d.lim, 10),
+      d.cost and ("   |cff9a8a7aAH " .. money(unit or d.cost, 10) .. "|r") or ""))
+    -- resultado bien visible
+    if d.margin == nil then
+      r.resTop:SetText("por venda"); r.resVal:SetText("|cff9a8a7asin precio|r"); r.resBg:SetColorTexture(0, 0, 0, 0.25)
+    elseif d.margin > 0 then
+      r.resTop:SetText("|cff9fe08aGANAS|r por venda"); r.resVal:SetText("|cff9fe08a+|r" .. money(d.margin, 12)); r.resBg:SetColorTexture(0.2, 0.55, 0.2, 0.28)
+    elseif d.margin == 0 then
+      r.resTop:SetText("por venda"); r.resVal:SetText("ni ganas ni pierdes"); r.resBg:SetColorTexture(0, 0, 0, 0.25)
+    else
+      r.resTop:SetText("|cffff6a5aPIERDES|r por venda"); r.resVal:SetText("|cffff6a5a−|r" .. money(-d.margin, 12)); r.resBg:SetColorTexture(0.6, 0.15, 0.12, 0.3)
+    end
+    r:Show()
+  end
+  for i = #list + 1, #rows do rows[i]:Hide() end
+  win.empty:SetShown(#list == 0)
+  win:SetHeight(math.max(90, 52 + #list * (ROW_H + 2) + 30))
 end
 
 local function build()
@@ -165,7 +174,7 @@ local function build()
   win.empty = UI.Text(win.body, 11, false, C.dim); win.empty:SetPoint("TOPLEFT", 10, -10); win.empty:SetWidth(W - 20); win.empty:SetJustifyH("LEFT")
   win.empty:SetText("Cargando precios de venta…")
   local ft = UI.Footer(win, 22)
-  ft.text:SetText("Ratón encima: desglose · |cff9fe08a+|r ganas  |cffe06a5a−|r pierdes, por venda")
+  ft.text:SetText("Ordenadas de más a menos ganancia · ratón encima: desglose")
   win:SetScript("OnShow", refresh)
 end
 
