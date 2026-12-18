@@ -2,7 +2,7 @@
 ## Title: |cffd4a24cRajnee|r Tools
 ## Notes: Las herramientas de Rajnee para WoW Forever: Grimorio, QuestBolsa y Despensa en un solo addon. /rt
 ## Author: Marc
-## Version: 1.29.17
+## Version: 1.29.18
 ## X-Credits: Precios de la AH: Data by Umbral Market (https://umbralmarket.com/forever)
 ## IconTexture: Interface\AddOns\RajneeTools\media\icon
 ## AddonCompartmentFunc: RajneeTools_OnCompartmentClick
