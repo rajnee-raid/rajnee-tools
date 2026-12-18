@@ -327,7 +327,7 @@ end
 local rows, content = {}, nil
 local ROW_H = 34
 
-local function searchAH(name) return RT.SearchAH(name) end
+local function searchAH(name, id) return RT.SearchAH(name, id) end
 
 local function header(i)
   local h = rows[i]
@@ -353,7 +353,7 @@ local function header(i)
       if IsShiftKeyDown() then
         local ins = (ChatFrameUtil and ChatFrameUtil.InsertLink) or ChatEdit_InsertLink
         if ins then ins(self.link) end
-      else searchAH(self.iname) end
+      else searchAH(self.iname, tonumber(self.link:match("item:(%d+)"))) end
     end)
   end
   return h

@@ -481,7 +481,7 @@ local function tipFor(self)
   GameTooltip:Show()
 end
 
-local function searchAH(n) return RT.SearchAH(n) end
+local function searchAH(n, id) return RT.SearchAH(n, id) end
 local function toList(n)
   local A = Auctionator and Auctionator.API and Auctionator.API.v1
   if not (A and A.CreateShoppingList) then RT:Print("necesito Auctionator para la lista.") return end
@@ -574,7 +574,7 @@ local function row(i, cols)
       if IsShiftKeyDown() then if n then toList(n) end return end
       -- clic normal: ver su historial abajo y buscarlo en la subasta
       win.sel = d.id; showChart(d.id, d); refresh()
-      if n and not searchAH(n) then RT:Print("abre la casa de subastas para buscar " .. n .. ".") end
+      if n and not searchAH(n, d.id) then RT:Print("abre la casa de subastas para buscar " .. n .. ".") end
     end)
   end
   -- columnas

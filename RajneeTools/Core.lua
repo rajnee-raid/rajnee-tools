@@ -2,7 +2,7 @@
 local ADDON = ...
 RajneeTools = RajneeTools or {}
 local RT = RajneeTools
-RT.version = "1.31.0"
+RT.version = "1.32.0"
 RT.media = "Interface\\AddOns\\" .. ADDON .. "\\media\\"
 RT.modules, RT.order, RT.bodies = {}, {}, {}
 RT.TAG = "|cffd4a24cRajnee|r |cffe8d5b0Tools|r"
@@ -236,23 +236,27 @@ end
 function RT.AHButtonHide(key) local b = ahButtons[key]; if b then b.want = false; b:Hide(); RT.AHLayout() end end
 
 -- buscar un objeto en la casa de subastas abierta: con Auctionator (pestaña Shopping) si está, si no con la búsqueda de Blizzard
-function RT.SearchAH(name)
-  if not name or name == "" then return false end
-  local open = (AuctionHouseFrame and AuctionHouseFrame:IsShown()) or (AuctionFrame and AuctionFrame:IsShown())
-  if not open then return false end
-  local A = Auctionator and Auctionator.API and Auctionator.API.v1
-  if A and A.MultiSearchExact and pcall(A.MultiSearchExact, "RajneeTools", {name}) then return true end
-  if AuctionHouseFrame and AuctionHouseFrame:IsShown() then
-    local sb = AuctionHouseFrame.SearchBar
-    if sb then
-      if AuctionHouseFrame.SetDisplayMode and AuctionHouseFrameDisplayMode then pcall(AuctionHouseFrame.SetDisplayMode, AuctionHouseFrame, AuctionHouseFrameDisplayMode.Buy) end
+function RT.SearchAH(name, itemID)
+  if (not name or name == "") and not itemID then return false end
+  -- subasta nueva: pestaña Comprar y abrir directamente ese objeto (o buscarlo por nombre)
+  local F = AuctionHouseFrame
+  if F and F:IsShown() then
+    local buyTab = F.BuyTab or _G.AuctionHouseFrameBuyTab
+    if type(buyTab) == "table" and buyTab.Click then pcall(buyTab.Click, buyTab) end
+    if itemID and type(F.SelectBrowseResult) == "function" and C_AuctionHouse then
+      local key = C_AuctionHouse.MakeItemKey and C_AuctionHouse.MakeItemKey(itemID) or {itemID = itemID, itemLevel = 0, itemSuffix = 0, battlePetSpeciesID = 0}
+      if pcall(F.SelectBrowseResult, F, {itemKey = key}) then return true end
+    end
+    local sb = F.SearchBar
+    if type(sb) == "table" and name then
       if sb.SetSearchText then sb:SetSearchText(name) elseif sb.SearchBox then sb.SearchBox:SetText(name) end
       if sb.StartSearch then pcall(sb.StartSearch, sb) end
       return true
     end
   end
-  if AuctionFrame and AuctionFrame:IsShown() and BrowseName and AuctionFrameBrowse_Search then
-    if AuctionFrameTab1 then pcall(AuctionFrameTab_OnClick, AuctionFrameTab1) end
+  -- subasta antigua
+  if AuctionFrame and AuctionFrame:IsShown() and BrowseName and AuctionFrameBrowse_Search and name then
+    if AuctionFrameTab1 and AuctionFrameTab_OnClick then pcall(AuctionFrameTab_OnClick, AuctionFrameTab1) end
     BrowseName:SetText(name); pcall(AuctionFrameBrowse_Search); return true
   end
   return false

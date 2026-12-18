@@ -1,1 +1,1 @@
-- AH: los botones de Rajnee Tools (Despensa, Flip y Twink) son ahora iconos en una fila encima de la esquina de arriba a la derecha de la subasta. Ya no se montan sobre las pestañas de abajo. La raya dorada marca el que está abierto.
+- Flip y Twink: clic en un objeto abre directamente ese objeto en la pestaña Comprar de la AH de Blizzard (ya no usa Auctionator, que creaba una lista vacía). Si no puede, lo busca por nombre.
