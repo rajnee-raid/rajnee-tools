@@ -1,2 +1,1 @@
-- Nombres en ruso (y coreano/chino) ya se leen en todo el addon: la fuente usa las del juego para esos alfabetos.
-- Portales, Pagos: nombre en color de clase; los que ya no están en el grupo salen apagados.
+- Precios de la AH actualizados (EU · PvP · Horda, datos de 2026-12-18 16:00 UTC). Data by Umbral Market.
