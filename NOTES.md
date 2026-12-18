@@ -1,1 +1,2 @@
-- Flip y Twink: clic en un objeto abre directamente ese objeto en la pestaña Comprar de la AH de Blizzard (ya no usa Auctionator, que creaba una lista vacía). Si no puede, lo busca por nombre.
+- Flip: tras el hotfix del 17 dic (hierbas x2 y Black Lotus extra), para hierbas, pociones, elixires y frascos solo cuenta el mercado desde el 18 dic. Hasta que haya varios días de datos nuevos no salen como flip.
+- Flip: el valor nunca pasa del valor de mercado de ahora. En el historial, una raya naranja marca el día del cambio.

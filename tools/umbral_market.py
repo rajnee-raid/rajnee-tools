@@ -20,12 +20,27 @@ for r in it['rows']:
         e['name'] = r[ix['name']]; e['minp'] = mp; e['mkt'] = r[ix['mkt']]; e['qty'] = r[ix['qty']] or 0
         e['spd'] = r[ix['sold_per_day']] or 0; e['rate'] = r[ix['sale_rate']] or 0; e['avg'] = r[ix['avg_sale']]
 days = hi['days']; hf = {f: i for i, f in enumerate(hi['fields'])}
+# Cambios de mercado: desde ese día, el historial anterior ya no vale para esos objetos (otras condiciones)
+#  · 2026-12-18 (hotfix del 17 dic): hierbas x2 y Black Lotus extra -> hierbas y pociones/elixires/frascos
+EVENTS = [
+    {'ts': 1797552000, 'why': 'Hotfix 17 dic: hierbas x2 y Black Lotus extra',
+     'match': lambda e: (e['cls'] == 7 and e['sub'] == 9) or (e['cls'] == 0 and e['sub'] in (1, 2, 3))},
+]
+def event_for(e):
+    for ev in EVENTS:
+        if ev['match'](e): return ev
 last14 = len(days) - 14
 for k, arr in hi['items'].items():
     id_ = int(k)
     e = items.get(id_)
     if not e: continue
-    vals = [d[hf['mkt']] for d in arr[last14:] if d and d[hf['mkt']]]
+    ev = event_for(e)
+    start = last14
+    if ev:
+        start = max(last14, next((i for i, t in enumerate(days) if t >= ev['ts']), len(days)))
+        e['reset'] = ev['ts']; e['avg'] = None  # el precio medio de venta de TSM es de antes del cambio
+    vals = [d[hf['mkt']] for d in arr[start:] if d and d[hf['mkt']]]
+    if ev and e.get('mkt'): vals.append(e['mkt'])  # y el de ahora mismo
     if vals:
         e['med14'] = int(statistics.median(vals)); e['lo14'] = min(vals); e['hi14'] = max(vals); e['n14'] = len(vals)
         mean = sum(vals) / len(vals)
@@ -36,17 +51,18 @@ out = []
 out.append('-- Datos de precios de WoW Forever: Data by Umbral Market (https://umbralmarket.com/forever)')
 out.append('-- EU · PvP · Horda (casa %d). Generado %s UTC. No editar a mano.' % (hi['house'], time.strftime('%Y-%m-%d %H:%M', time.gmtime(it['ts']))))
 out.append('RajneeMarket = {at = %d, house = %d, label = "EU · PvP · Horda", credit = "Data by Umbral Market", url = "https://umbralmarket.com/forever",' % (it['ts'], hi['house']))
-out.append('fields = {"name","q","cls","sub","ilvl","req","minp","mkt","qty","spd","rate","minall","med14","lo14","hi14","n14","cv","spark","avg"},')
+out.append('events = {%s},' % ','.join('{at=%d,why=%s}' % (ev['ts'], lstr(ev['why'])) for ev in EVENTS))
+out.append('fields = {"name","q","cls","sub","ilvl","req","minp","mkt","qty","spd","rate","minall","med14","lo14","hi14","n14","cv","spark","avg","reset"},')
 out.append('items = {')
 n = 0
 for id_, e in sorted(items.items()):
     if not e['name']: continue
     spark = '{' + ','.join(str(x) for x in e.get('spark', [])) + '}'
     def v(x): return 'nil' if x is None else str(x)
-    out.append('[%d]={%s,%d,%d,%d,%d,%d,%s,%s,%d,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s},' % (
+    out.append('[%d]={%s,%d,%d,%d,%d,%d,%s,%s,%d,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s},' % (
         id_, lstr(e['name']), e['q'] or 0, e['cls'] or 0, e['sub'] or 0, e['ilvl'] or 0, e['req'] or 0,
         v(e['minp']), v(e['mkt']), e['qty'] or 0, round(e['spd'] or 0, 3), round(e['rate'] or 0, 3), v(e['minall']),
-        v(e.get('med14')), v(e.get('lo14')), v(e.get('hi14')), v(e.get('n14')), v(e.get('cv')), spark, v(e.get('avg'))))
+        v(e.get('med14')), v(e.get('lo14')), v(e.get('hi14')), v(e.get('n14')), v(e.get('cv')), spark, v(e.get('avg')), v(e.get('reset'))))
     n += 1
 out.append('},')
 out.append('recipes = {')

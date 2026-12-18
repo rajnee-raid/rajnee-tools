@@ -57,7 +57,7 @@ local function buildMarket()
   if U and U.items then
     local uAge = math.floor((time() - U.at) / 86400)
     for id, r in pairs(U.items) do
-      local name, q, cls, sub, ilvl, req, minp, mkt, qty, spd, rate, minall, med14, lo14, hi14, n14, cv, spark, avg = (unpack or table.unpack)(r)
+      local name, q, cls, sub, ilvl, req, minp, mkt, qty, spd, rate, minall, med14, lo14, hi14, n14, cv, spark, avg, reset = (unpack or table.unpack)(r)
       if minall or minp then
         -- valor prudente: lo más bajo entre la mediana de 14 días y la de los 3 últimos (si el precio va bajando, manda lo reciente)
         local rec = {}
@@ -67,8 +67,10 @@ local function buildMarket()
         if m3 and val then val = math.min(val, m3) end
         -- y nunca más que el precio medio al que SE VENDE de verdad (TSM): lo que se pone a la venta no es lo que se cobra
         if avg and avg > 0 and val then val = math.min(val, avg) end
+        -- y nunca más que el valor de mercado de ahora: si el mercado ha cambiado (hotfix, evento), manda el presente
+        if mkt and mkt > 0 and val then val = math.min(val, mkt) end
         market[id] = {cur = minp or minall, buy = minall or minp, med = med14 or mkt, val = val, m3 = m3, n = n14 or 0, lo = lo14, hi = hi14, cv = cv and cv / 100,
-          age = uAge, spd = spd, rate = rate, qty = qty, spark = spark, avg = avg, src = "umbral", q = q, cls = cls, sub = sub, req = req, ilvl = ilvl, mkt = mkt}
+          age = uAge, spd = spd, rate = rate, qty = qty, spark = spark, avg = avg, reset = reset, src = "umbral", q = q, cls = cls, sub = sub, req = req, ilvl = ilvl, mkt = mkt}
         ids[#ids + 1] = id
         if not P.names[id] then P.names[id] = name end
         P.qual[id] = P.qual[id] or q; if (P.lvl[id] or 0) == 0 then P.lvl[id] = req end
@@ -454,6 +456,11 @@ local function tipFor(self)
       if m.qty and m.qty > 0 then GameTooltip:AddDoubleLine("Unidades a la venta (último escaneo)", ("%d"):format(m.qty), 0.8, 0.8, 0.8) end
       if m.spd then GameTooltip:AddDoubleLine("Se venden al día (TSM)", ("%.1f"):format(m.spd), 0.8, 0.8, 0.8) end
       if m.avg and m.avg > 0 then GameTooltip:AddDoubleLine("Precio medio de venta real (TSM)", money(m.avg), 0.8, 0.8, 0.8) end
+      if m.reset then
+        local why = ""
+        for _, ev in ipairs((U and U.events) or {}) do if ev.at == m.reset then why = ev.why end end
+        GameTooltip:AddLine(("Mercado cambiado el %s (%s): solo cuento desde entonces."):format(date("%d/%m", m.reset), why), 1, 0.6, 0.3, true)
+      end
       if m.rate then GameTooltip:AddDoubleLine("De lo que se pone a la venta, se vende", ("%d %%"):format(math.floor(m.rate * 100 + 0.5)), 0.8, 0.8, 0.8) end
       GameTooltip:AddLine(m.src == "auctionator" and "Precio de ahora: tu escaneo de Auctionator de hoy" or ("Precios: Data by Umbral Market (hace %s)"):format(U and ago(U.at) or "?"), 0.55, 0.55, 0.55, true)
     end
@@ -541,6 +548,17 @@ local function showChart(id, d)
     tex:SetColorTexture(r, g, bb, 0.9); tex:Show()
   end
   line(c.curLine, m and m.cur, 0.45, 0.85, 0.45)
+  -- raya vertical el día que cambió el mercado
+  c.resetLine:Hide()
+  if m and m.reset and U and #pts > 0 then
+    local daysAgo = math.floor((U.at - m.reset) / 86400)
+    local idx = #pts - daysAgo
+    if idx >= 1 and idx <= #pts then
+      c.resetLine:ClearAllPoints(); c.resetLine:SetWidth(2)
+      c.resetLine:SetPoint("TOP", c.plot, "TOPLEFT", (idx - 1) * bw, 0); c.resetLine:SetPoint("BOTTOM", c.plot, "BOTTOMLEFT", (idx - 1) * bw, 0)
+      c.resetLine:SetColorTexture(1, 0.5, 0.2, 0.9); c.resetLine:Show()
+    end
+  end
   line(c.avgLine, m and m.avg, 0.95, 0.75, 0.3)
   c.max:SetText(hi > 0 and money(hi, 9) or "")
   local L = {}
@@ -548,6 +566,7 @@ local function showChart(id, d)
     L[#L + 1] = "|cff74d874— Ahora:|r " .. money(m.cur)
     if m.avg and m.avg > 0 then L[#L + 1] = "|cfff2bf4d— Se vende de media a:|r " .. money(m.avg) end
     if m.med then L[#L + 1] = ("Mediana %d días: %s"):format(m.n or 0, money(m.med)) end
+    if m.reset then L[#L + 1] = ("|cffff9a50Mercado cambiado el %s: solo cuenta desde la raya naranja|r"):format(date("%d/%m", m.reset)) end
     if m.spd then L[#L + 1] = ("Se venden %.1f al día"):format(m.spd) .. (m.rate and (" · se vende el %d %% de lo puesto"):format(math.floor(m.rate * 100 + 0.5)) or "") end
     if m.qty and m.qty > 0 then L[#L + 1] = ("%d a la venta ahora"):format(m.qty) end
   else L[#L + 1] = "Sin datos de mercado." end
@@ -769,7 +788,7 @@ local function build()
   c.plot = CreateFrame("Frame", nil, c); c.plot:SetPoint("TOPLEFT", 440, -22); c.plot:SetPoint("BOTTOMRIGHT", -14, 22)
   UI.Solid(c.plot, "BACKGROUND", {0, 0, 0}, 0.25):SetAllPoints()
   c.bars, c.days = {}, {}
-  c.curLine = c.plot:CreateTexture(nil, "OVERLAY"); c.avgLine = c.plot:CreateTexture(nil, "OVERLAY")
+  c.curLine = c.plot:CreateTexture(nil, "OVERLAY"); c.avgLine = c.plot:CreateTexture(nil, "OVERLAY"); c.resetLine = c.plot:CreateTexture(nil, "OVERLAY")
   c.max = UI.Text(c, 9, false, C.dim); c.max:SetPoint("BOTTOMLEFT", c.plot, "TOPLEFT", 0, 3)
   c.hint = UI.Text(c, 9, false, C.dim); c.hint:SetPoint("BOTTOMRIGHT", c.plot, "TOPRIGHT", 0, 3)
   c.empty = UI.Text(c, 12, false, C.dim); c.empty:SetPoint("CENTER"); c.empty:SetText("Clic en un objeto: lo busca en la subasta y aquí ves su historial de precios.")
