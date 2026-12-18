@@ -1,1 +1,3 @@
-- Precios de la AH actualizados (EU · PvP · Horda, datos de 2026-12-18 11:00 UTC). Data by Umbral Market.
+- Flip: el precio de reventa nunca pasa del precio medio al que se vende de verdad (TSM). Fuera los grises de Flips (para eso está Vendedor) y fuera lo que casi no se vende.
+- Flip: clic en un objeto lo busca en la AH y abajo enseña su historial de 14 días (barras), con línea del precio de ahora y del precio real de venta.
+- Flip: Shift+clic lo añade a la lista de Auctionator; Ctrl+clic lo enlaza.
