@@ -1,1 +1,1 @@
-- Vendas: cada venda lleva a la derecha un recuadro con GANAS (verde) o PIERDES (rojo) y cuánto por venda. Ordenadas de más a menos ganancia.
+- Portales: al lado de la ventanita, una lista de Pagos: quién te ha dado dinero por trade, cuánto y hace cuánto. Blanco con punto verde = sigue en tu grupo; gris = ya no está.

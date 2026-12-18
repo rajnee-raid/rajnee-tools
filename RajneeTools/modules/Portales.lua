@@ -398,6 +398,62 @@ local function refreshMini()
   end
   mini.an:SetText("Anunciar en /" .. (DB.channel or 1))
 end
+-------------------------------------------------------------------------------
+-- Pagos: quién te ha dado dinero por trade y cuánto (al lado de la ventanita).
+-- Gris = ya no está en tu grupo; blanco con punto verde = sigue en el grupo.
+-------------------------------------------------------------------------------
+local pay
+local PAY_W, PAY_ROW, PAY_MAX = 220, 20, 10
+local function recentPays()
+  CDB.pays = CDB.pays or {}
+  for i = #CDB.pays, 1, -1 do if time() - (CDB.pays[i].at or 0) > 3 * 3600 then table.remove(CDB.pays, i) end end
+  return CDB.pays
+end
+local function refreshPay()
+  if not mini then return end
+  local list = recentPays()
+  if not mini:IsShown() or #list == 0 then if pay then pay:Hide() end return end
+  if not pay then
+    pay = CreateFrame("Frame", nil, mini)
+    pay:SetWidth(PAY_W)
+    UI.Solid(pay, "BACKGROUND", C.bg, 0.96):SetAllPoints(); UI.Border(pay, C.line)
+    pay.title = UI.Text(pay, 11, true, C.accent); pay.title:SetPoint("TOPLEFT", 8, -5); pay.title:SetText("Pagos")
+    pay.clear = UI.Button(pay, "Borrar", 52, 16, 9); pay.clear:SetPoint("TOPRIGHT", -4, -3)
+    pay.clear:SetScript("OnClick", function() wipe(CDB.pays); refreshPay() end)
+    pay.rows = {}
+    for i = 1, PAY_MAX do
+      local r = CreateFrame("Frame", nil, pay); r:SetHeight(PAY_ROW)
+      r:SetPoint("TOPLEFT", 4, -22 - (i - 1) * PAY_ROW); r:SetPoint("RIGHT", pay, "RIGHT", -4, 0)
+      r.dot = UI.Solid(r, "ARTWORK", {0.4, 0.9, 0.4}, 1); r.dot:SetSize(6, 6); r.dot:SetPoint("LEFT", 2, 0)
+      r.name = UI.Text(r, 12, false); r.name:SetPoint("LEFT", 12, 0); r.name:SetWidth(90); r.name:SetJustifyH("LEFT"); r.name:SetWordWrap(false)
+      r.when = UI.Text(r, 9, false, C.dim); r.when:SetPoint("RIGHT", -2, 0); r.when:SetWidth(40); r.when:SetJustifyH("RIGHT")
+      r.money = UI.Text(r, 12, true); r.money:SetPoint("RIGHT", r.when, "LEFT", -4, 0)
+      pay.rows[i] = r
+    end
+  end
+  pay:ClearAllPoints(); pay:SetPoint("TOPLEFT", mini, "TOPRIGHT", 4, 0)
+  local n = math.min(#list, PAY_MAX)
+  for i = 1, PAY_MAX do
+    local r, p = pay.rows[i], list[i]
+    if p and i <= n then
+      local inGroup = unitFor(p.name) ~= nil
+      r.dot:SetShown(inGroup)
+      r.name:SetText((inGroup and "|cffffffff" or "|cff776a5c") .. p.name .. "|r")
+      if (p.money or 0) > 0 then
+        local m = money(p.money)
+        r.money:SetText(inGroup and m or ("|cff776a5c" .. m:gsub("|cffffffff", "|cff776a5c") .. "|r"))
+      else
+        r.money:SetText("|cff9a8a7asin dinero|r")
+      end
+      local mins = math.floor((time() - p.at) / 60)
+      r.when:SetText(mins < 1 and "ahora" or (mins .. " min"))
+      r:Show()
+    else r:Hide() end
+  end
+  pay:SetHeight(26 + n * PAY_ROW)
+  pay:Show()
+end
+
 local function updateMini()
   if InCombatLockdown() then return end
   local want = inCity() and DB.mini ~= false
@@ -437,7 +493,7 @@ refresh = function()
     local q = queue[i]
     if q.status == "invitado" and GetTime() - q.t > 120 then table.remove(queue, i) end -- no aceptó
   end
-  setPortal(); refreshMini(); refreshWin()
+  setPortal(); refreshMini(); refreshWin(); refreshPay()
 end
 
 local function build()
@@ -547,6 +603,13 @@ local function tradeDone()
     if CDB.session then CDB.session.money = CDB.session.money + tradeMoney end
   end
   local q = tradeTarget()
+  -- apuntar quién ha pagado y cuánto
+  local who = (q and q.short) or (tradeWith and shortName(tradeWith))
+  if who then
+    CDB.pays = CDB.pays or {}
+    table.insert(CDB.pays, 1, {name = who, money = tradeMoney or 0, at = time()})
+    while #CDB.pays > 30 do table.remove(CDB.pays) end
+  end
   if q then remove(q, true)
   elseif tradeMoney and tradeMoney > 0 and #queue > 0 then
     RT:Print(("trade con %s completado, pero no sé quién de la cola es: márcalo con el tick."):format(tradeWith or "?"))
@@ -554,6 +617,7 @@ local function tradeDone()
   tradeMoney, tradeWith, lastTradeClick = 0, nil, nil
   refresh()
 end
+RT._portPay = function() return pay and pay:IsShown(), pay and pay.rows[1].name:GetText(), pay and pay.rows[1].money:GetText() end
 RT._portTrade = function(n, m) tradeWith, tradeMoney = n, m or 0; tradeDone(); return #queue end
 local ev = CreateFrame("Frame")
 for _, e in ipairs({"CHAT_MSG_CHANNEL", "CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_WHISPER", "GROUP_ROSTER_UPDATE",
