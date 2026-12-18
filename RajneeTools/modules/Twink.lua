@@ -548,29 +548,10 @@ end
 -- patita al lado de la pestaña Despensa de la subasta (con cualquier personaje que no sea el druida)
 local paw
 local function makePaw()
-  if isDruid() or not druidSnap() then if paw then paw:Hide() end return end
-  local ah = ahFrame(); if not ah then return end
-  if not paw then
-    paw = CreateFrame("Button", nil, ah)
-    paw:SetSize(28, 28)
-    UI.Solid(paw, "BACKGROUND", C.bg, 0.96):SetAllPoints(); UI.Border(paw, C.line)
-    paw.ic = UI.Icon(paw, 22); paw.ic:SetPoint("CENTER"); paw.ic:SetIcon("Interface\\Icons\\Ability_Druid_CatForm")
-    local hl = paw:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 1, 1, 0.08)
-    paw:SetScript("OnClick", toggle)
-    paw:SetScript("OnEnter", function(self)
-      local d = druidSnap()
-      GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText("Twink", 1, 1, 1)
-      GameTooltip:AddLine(("Qué le puedes comprar a tu druida%s (nivel %d) para mejorar lo que lleva."):format(d and d.name and (" " .. d.name) or "", d and d.level or 0), 0.8, 0.8, 0.8, true)
-      GameTooltip:Show()
-    end)
-    paw:SetScript("OnLeave", function() GameTooltip:Hide() end)
-  end
-  paw:SetParent(ah); paw:SetFrameLevel((ah:GetFrameLevel() or 1) + 6)
-  paw:ClearAllPoints()
-  local tab = RT.despensaTab
-  if tab and tab:IsShown() then paw:SetPoint("LEFT", tab, "RIGHT", 4, 0)
-  else paw:SetPoint("TOPRIGHT", ah, "BOTTOMRIGHT", -10, 2) end
-  paw:Show()
+  if isDruid() or not druidSnap() then RT.AHButtonHide("twink") return end
+  if not ahFrame() then return end
+  paw = RT.AHButton("twink", 3, "Interface\\Icons\\Ability_Druid_CatForm", "Twink",
+    function() local d = druidSnap(); return ("Qué le puedes comprar a tu druida%s (nivel %d) para mejorar lo que lleva."):format(d and d.name and (" " .. d.name) or "", d and d.level or 0) end, toggle)
 end
 RT.Twink = {toggle = toggle, scan = startScan}
 RT._twinkTest = function(list) CDB.results = list; if not win then build() end; win:Show(); refresh(); local o = {}; for _, r in ipairs(rows) do if r:IsShown() then o[#o + 1] = r.name:GetText() .. " " .. r.gain:GetText() .. " " .. r.lvl:GetText() .. " " .. r.stats:GetText() end end; return #rows, table.concat(o, "\n") end

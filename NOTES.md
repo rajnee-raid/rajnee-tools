@@ -1,1 +1,1 @@
-- Precios de la AH actualizados (EU · PvP · Horda, datos de 2026-12-18 14:00 UTC). Data by Umbral Market.
+- AH: los botones de Rajnee Tools (Despensa, Flip y Twink) son ahora iconos en una fila encima de la esquina de arriba a la derecha de la subasta. Ya no se montan sobre las pestañas de abajo. La raya dorada marca el que está abierto.

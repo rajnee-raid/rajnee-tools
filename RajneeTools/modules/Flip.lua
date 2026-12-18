@@ -782,7 +782,8 @@ local function build()
     if #ids == 0 or not DB.builtAt or time() - DB.builtAt > 600 then buildMarket(); loadAll() end
     refresh()
   end)
-  win:HookScript("OnShow", function() if ahFrame() then DB.autoOpen = true end end)
+  win:HookScript("OnShow", function() if ahFrame() then DB.autoOpen = true end; if tabBtn then tabBtn:SetActive(true) end end)
+  win:HookScript("OnHide", function() if tabBtn then tabBtn:SetActive(false) end end)
 end
 
 -- con la subasta abierta, Flip va pegado a su derecha (y no se arrastra); sin ella, suelto donde lo dejaste
@@ -804,23 +805,11 @@ local function toggle()
 end
 RT.Flip = {toggle = toggle}
 
--- pestaña «Flip» al lado de la pestaña Despensa de la subasta
+-- botón de Flip en la fila de iconos de encima de la subasta
 local tabBtn
 local function makeTab()
-  local ah = ahFrame(); if not ah then return end
-  if not tabBtn then
-    tabBtn = CreateFrame("Button", nil, ah)
-    tabBtn:SetSize(74, 28)
-    UI.Solid(tabBtn, "BACKGROUND", C.bg, 0.96):SetAllPoints(); UI.Border(tabBtn, C.line)
-    tabBtn.t = UI.Text(tabBtn, 12, true, C.accent); tabBtn.t:SetPoint("CENTER"); tabBtn.t:SetText("Flip")
-    local hl = tabBtn:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 1, 1, 0.08)
-    tabBtn:SetScript("OnClick", toggle)
-  end
-  tabBtn:SetParent(ah); tabBtn:SetFrameLevel((ah:GetFrameLevel() or 1) + 6)
-  tabBtn:ClearAllPoints()
-  local tab = RT.despensaTab
-  if tab and tab:IsShown() then tabBtn:SetPoint("RIGHT", tab, "LEFT", -4, 0) else tabBtn:SetPoint("TOPLEFT", ah, "BOTTOMLEFT", 10, 2) end
-  tabBtn:Show()
+  tabBtn = RT.AHButton("flip", 2, "Interface\\Icons\\INV_Misc_Coin_17", "Flip", "Oportunidades en la subasta: flips, vendedor, desencantar y craftear.", toggle)
+  tabBtn:SetActive(win and win:IsShown())
 end
 local function onAHShow()
   makeTab()

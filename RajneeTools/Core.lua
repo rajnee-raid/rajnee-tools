@@ -2,7 +2,7 @@
 local ADDON = ...
 RajneeTools = RajneeTools or {}
 local RT = RajneeTools
-RT.version = "1.30.3"
+RT.version = "1.31.0"
 RT.media = "Interface\\AddOns\\" .. ADDON .. "\\media\\"
 RT.modules, RT.order, RT.bodies = {}, {}, {}
 RT.TAG = "|cffd4a24cRajnee|r |cffe8d5b0Tools|r"
@@ -189,6 +189,52 @@ local function bindF12(force)
   end
 end
 RT.BindF12 = bindF12
+-- botones de Rajnee Tools en la casa de subastas: una fila de iconos encima de su esquina de arriba a la derecha
+-- (fuera de las pestañas de abajo, que ya llenan Blizzard y Auctionator)
+local ahButtons = {}
+local function ahFrameNow()
+  if AuctionHouseFrame and AuctionHouseFrame:IsShown() then return AuctionHouseFrame end
+  if AuctionFrame and AuctionFrame:IsShown() then return AuctionFrame end
+end
+function RT.AHLayout()
+  local ah = ahFrameNow(); if not ah then return end
+  local list = {}
+  for _, b in pairs(ahButtons) do if b.want then list[#list + 1] = b else b:Hide() end end
+  table.sort(list, function(a, b) return a.order < b.order end)
+  local x = 0
+  for _, b in ipairs(list) do
+    b:SetParent(ah); b:SetFrameLevel((ah:GetFrameLevel() or 1) + 8)
+    b:ClearAllPoints(); b:SetPoint("BOTTOMRIGHT", ah, "TOPRIGHT", -x, 2)
+    b:Show()
+    x = x + b:GetWidth() + 4
+  end
+end
+function RT.AHButton(key, order, icon, title, desc, onClick)
+  local b = ahButtons[key]
+  if not b then
+    local UI, C = RT.UI, RT.C
+    b = CreateFrame("Button", nil, UIParent)
+    b:SetSize(32, 32)
+    UI.Solid(b, "BACKGROUND", C.bg, 0.96):SetAllPoints(); UI.Border(b, C.line)
+    b.ic = UI.Icon(b, 26); b.ic:SetPoint("CENTER"); b.ic:SetIcon(icon)
+    b.on = UI.Solid(b, "OVERLAY", C.accent, 1); b.on:SetHeight(2); b.on:SetPoint("BOTTOMLEFT", 1, 1); b.on:SetPoint("BOTTOMRIGHT", -1, 1); b.on:Hide()
+    local hl = b:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 1, 1, 0.1)
+    b.SetActive = function(self, on) self.on:SetShown(on and true or false) end
+    b:SetScript("OnEnter", function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:SetText(self.title, 1, 1, 1)
+      if self.desc then GameTooltip:AddLine(type(self.desc) == "function" and self.desc() or self.desc, 0.8, 0.8, 0.8, true) end
+      GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b:SetScript("OnClick", function(self) if self.click then self.click(self) end end)
+    ahButtons[key] = b
+  end
+  b.order, b.title, b.desc, b.click, b.want = order, title, desc, onClick, true
+  RT.AHLayout()
+  return b
+end
+function RT.AHButtonHide(key) local b = ahButtons[key]; if b then b.want = false; b:Hide(); RT.AHLayout() end end
+
 -- buscar un objeto en la casa de subastas abierta: con Auctionator (pestaña Shopping) si está, si no con la búsqueda de Blizzard
 function RT.SearchAH(name)
   if not name or name == "" then return false end
