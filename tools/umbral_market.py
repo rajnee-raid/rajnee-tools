@@ -12,13 +12,13 @@ for r in it['rows']:
     e = items.get(id_)
     if e is None:
         e = items[id_] = {'name': r[ix['name']], 'q': r[ix['q']], 'cls': r[ix['cls']], 'sub': r[ix['sub']], 'ilvl': r[ix['ilvl']], 'req': r[ix['req']],
-                          'minp': None, 'mkt': None, 'qty': 0, 'spd': r[ix['sold_per_day']] or 0, 'rate': r[ix['sale_rate']] or 0, 'minall': None}
+                          'minp': None, 'mkt': None, 'qty': 0, 'spd': r[ix['sold_per_day']] or 0, 'rate': r[ix['sale_rate']] or 0, 'minall': None, 'avg': r[ix['avg_sale']]}
     mp = r[ix['minp']]
     if mp:
         e['minall'] = mp if e['minall'] is None else min(e['minall'], mp)
     if plain:
         e['name'] = r[ix['name']]; e['minp'] = mp; e['mkt'] = r[ix['mkt']]; e['qty'] = r[ix['qty']] or 0
-        e['spd'] = r[ix['sold_per_day']] or 0; e['rate'] = r[ix['sale_rate']] or 0
+        e['spd'] = r[ix['sold_per_day']] or 0; e['rate'] = r[ix['sale_rate']] or 0; e['avg'] = r[ix['avg_sale']]
 days = hi['days']; hf = {f: i for i, f in enumerate(hi['fields'])}
 last14 = len(days) - 14
 for k, arr in hi['items'].items():
@@ -36,17 +36,17 @@ out = []
 out.append('-- Datos de precios de WoW Forever: Data by Umbral Market (https://umbralmarket.com/forever)')
 out.append('-- EU · PvP · Horda (casa %d). Generado %s UTC. No editar a mano.' % (hi['house'], time.strftime('%Y-%m-%d %H:%M', time.gmtime(it['ts']))))
 out.append('RajneeMarket = {at = %d, house = %d, label = "EU · PvP · Horda", credit = "Data by Umbral Market", url = "https://umbralmarket.com/forever",' % (it['ts'], hi['house']))
-out.append('fields = {"name","q","cls","sub","ilvl","req","minp","mkt","qty","spd","rate","minall","med14","lo14","hi14","n14","cv","spark"},')
+out.append('fields = {"name","q","cls","sub","ilvl","req","minp","mkt","qty","spd","rate","minall","med14","lo14","hi14","n14","cv","spark","avg"},')
 out.append('items = {')
 n = 0
 for id_, e in sorted(items.items()):
     if not e['name']: continue
     spark = '{' + ','.join(str(x) for x in e.get('spark', [])) + '}'
     def v(x): return 'nil' if x is None else str(x)
-    out.append('[%d]={%s,%d,%d,%d,%d,%d,%s,%s,%d,%s,%s,%s,%s,%s,%s,%s,%s,%s},' % (
+    out.append('[%d]={%s,%d,%d,%d,%d,%d,%s,%s,%d,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s},' % (
         id_, lstr(e['name']), e['q'] or 0, e['cls'] or 0, e['sub'] or 0, e['ilvl'] or 0, e['req'] or 0,
         v(e['minp']), v(e['mkt']), e['qty'] or 0, round(e['spd'] or 0, 3), round(e['rate'] or 0, 3), v(e['minall']),
-        v(e.get('med14')), v(e.get('lo14')), v(e.get('hi14')), v(e.get('n14')), v(e.get('cv')), spark))
+        v(e.get('med14')), v(e.get('lo14')), v(e.get('hi14')), v(e.get('n14')), v(e.get('cv')), spark, v(e.get('avg'))))
     n += 1
 out.append('},')
 out.append('recipes = {')

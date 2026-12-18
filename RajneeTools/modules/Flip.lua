@@ -57,7 +57,7 @@ local function buildMarket()
   if U and U.items then
     local uAge = math.floor((time() - U.at) / 86400)
     for id, r in pairs(U.items) do
-      local name, q, cls, sub, ilvl, req, minp, mkt, qty, spd, rate, minall, med14, lo14, hi14, n14, cv, spark = (unpack or table.unpack)(r)
+      local name, q, cls, sub, ilvl, req, minp, mkt, qty, spd, rate, minall, med14, lo14, hi14, n14, cv, spark, avg = (unpack or table.unpack)(r)
       if minall or minp then
         -- valor prudente: lo más bajo entre la mediana de 14 días y la de los 3 últimos (si el precio va bajando, manda lo reciente)
         local rec = {}
@@ -65,8 +65,10 @@ local function buildMarket()
         local m3 = median(rec)
         local val = med14 or mkt
         if m3 and val then val = math.min(val, m3) end
+        -- y nunca más que el precio medio al que SE VENDE de verdad (TSM): lo que se pone a la venta no es lo que se cobra
+        if avg and avg > 0 and val then val = math.min(val, avg) end
         market[id] = {cur = minp or minall, buy = minall or minp, med = med14 or mkt, val = val, m3 = m3, n = n14 or 0, lo = lo14, hi = hi14, cv = cv and cv / 100,
-          age = uAge, spd = spd, rate = rate, qty = qty, spark = spark, src = "umbral", q = q, cls = cls, sub = sub, req = req, ilvl = ilvl, mkt = mkt}
+          age = uAge, spd = spd, rate = rate, qty = qty, spark = spark, avg = avg, src = "umbral", q = q, cls = cls, sub = sub, req = req, ilvl = ilvl, mkt = mkt}
         ids[#ids + 1] = id
         if not P.names[id] then P.names[id] = name end
         P.qual[id] = P.qual[id] or q; if (P.lvl[id] or 0) == 0 then P.lvl[id] = req end
@@ -319,7 +321,8 @@ local function flips(maxInv, minProfit)
   local out = {}
   for _, id in ipairs(ids) do
     local m = market[id]
-    if m.val and m.n >= 5 and (m.age == nil or m.age <= 2) and m.cur <= maxInv and (m.spd == nil or m.spd >= 0.3) then
+    local q = m.q or P.qual[id]
+    if q ~= 0 and m.val and m.n >= 5 and (m.age == nil or m.age <= 2) and m.cur <= maxInv and (m.spd == nil or m.spd >= 0.3) and (m.rate == nil or m.rate >= 0.1) then
       local sale = m.val * CUT
       local profit = sale - m.cur
       if profit >= minProfit and m.cur < m.val * 0.7 then
@@ -450,6 +453,8 @@ local function tipFor(self)
       if m.avail then GameTooltip:AddDoubleLine("En venta de media", ("%d"):format(m.avail), 0.8, 0.8, 0.8) end
       if m.qty and m.qty > 0 then GameTooltip:AddDoubleLine("Unidades a la venta (último escaneo)", ("%d"):format(m.qty), 0.8, 0.8, 0.8) end
       if m.spd then GameTooltip:AddDoubleLine("Se venden al día (TSM)", ("%.1f"):format(m.spd), 0.8, 0.8, 0.8) end
+      if m.avg and m.avg > 0 then GameTooltip:AddDoubleLine("Precio medio de venta real (TSM)", money(m.avg), 0.8, 0.8, 0.8) end
+      if m.rate then GameTooltip:AddDoubleLine("De lo que se pone a la venta, se vende", ("%d %%"):format(math.floor(m.rate * 100 + 0.5)), 0.8, 0.8, 0.8) end
       GameTooltip:AddLine(m.src == "auctionator" and "Precio de ahora: tu escaneo de Auctionator de hoy" or ("Precios: Data by Umbral Market (hace %s)"):format(U and ago(U.at) or "?"), 0.55, 0.55, 0.55, true)
     end
   end
@@ -463,7 +468,7 @@ local function tipFor(self)
     GameTooltip:AddLine(("Desencantar (nivel requerido %d, %s):"):format(P.lvl[d.id] or 0, P.qual[d.id] == 3 and "azul" or "verde"), 1, 0.82, 0.5)
     for _, p in ipairs(d.parts or {}) do
       local q = p[2] == p[3] and tostring(p[2]) or (p[2] .. "-" .. p[3])
-      GameTooltip:AddDoubleLine(("%d %%  ·  %s × %s"):format(p[4] * 100, q, name(p[1])), money(matValue(p[1])) .. " c/u", 0.8, 0.8, 0.8)
+      GameTooltip:AddDoubleLine(("%d %%  ·  %s × %s"):format(math.floor(p[4] * 100 + 0.5), q, name(p[1])), money(matValue(p[1])) .. " c/u", 0.8, 0.8, 0.8)
     end
     GameTooltip:AddLine("Estimación con la tabla de WoW Forever de wow-professions.com (por nivel requerido). Precio de los materiales: mediana de Auctionator, sin el 5 %.", 0.55, 0.55, 0.55, true)
   elseif d.kind == "craft" then
@@ -472,7 +477,7 @@ local function tipFor(self)
       GameTooltip:AddDoubleLine(("%d × %s (%s)"):format(s[2], name(s[1]), s[4]), money(s[3] * s[2]), 0.8, 0.8, 0.8)
     end
   end
-  GameTooltip:AddLine("Clic: buscarlo en la subasta (o a la lista de Auctionator) · Shift: tooltip del objeto", 0.5, 0.5, 0.5, true)
+  GameTooltip:AddLine("Clic: buscarlo en la subasta y ver su historial · Shift+clic: a la lista de Auctionator · Ctrl+clic: enlazarlo · Shift+ratón: tooltip del objeto", 0.5, 0.5, 0.5, true)
   GameTooltip:Show()
 end
 
@@ -489,6 +494,67 @@ local function toList(n)
   RT:Print(n .. " añadido a la lista «Rajnee · Flip» de Auctionator.")
 end
 
+
+-- historial abajo: 14 días de precio (Umbral; si no, tu Auctionator), con el precio de ahora y el de venta real
+local CH_H = 150
+local function showChart(id, d)
+  local c = win.chart; if not c then return end
+  local m = market[id]
+  c.icon:SetIcon(select(5, GetInstant(id)))
+  local q = (m and m.q) or P.qual[id]; local col = q and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q]
+  c.name:SetText((col and col.hex or "|cffffffff") .. name(id) .. "|r")
+  -- puntos: {etiqueta, valor}
+  local pts = {}
+  if m and m.spark and #m.spark > 0 then
+    local n = #m.spark
+    for i, v in ipairs(m.spark) do pts[#pts + 1] = {n - i, v} end
+  else
+    local db = realmDB(); local e = db and db[tostring(id)]; local now = today()
+    if type(e) == "table" and type(e.h) == "table" and now then
+      for k = 13, 0, -1 do local v = e.h[now - k] or e.h[tostring(now - k)]; pts[#pts + 1] = {k, type(v) == "number" and v or 0} end
+    end
+  end
+  local hi = 0
+  for _, p in ipairs(pts) do hi = math.max(hi, p[2]) end
+  if m and m.cur then hi = math.max(hi, m.cur) end
+  if m and m.avg then hi = math.max(hi, m.avg) end
+  for _, b in ipairs(c.bars) do b:Hide() end
+  for _, l in ipairs(c.days) do l:Hide() end
+  local W2 = c.plot:GetWidth(); local H2 = c.plot:GetHeight()
+  local bw = #pts > 0 and math.floor(W2 / #pts) or W2
+  for i, p in ipairs(pts) do
+    local b = c.bars[i]
+    if not b then b = UI.Solid(c.plot, "ARTWORK", C.accent, 0.85); c.bars[i] = b end
+    local h = (hi > 0 and p[2] > 0) and math.max(2, p[2] / hi * (H2 - 4)) or 1
+    b:ClearAllPoints(); b:SetSize(math.max(2, bw - 3), h); b:SetPoint("BOTTOMLEFT", c.plot, "BOTTOMLEFT", (i - 1) * bw + 1, 0)
+    b:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], p[2] > 0 and (i == #pts and 1 or 0.6) or 0.15)
+    b:Show()
+    b.v, b.k = p[2], p[1]
+    local l = c.days[i]
+    if not l then l = UI.Text(c.plot, 9, false, C.dim); c.days[i] = l end
+    l:ClearAllPoints(); l:SetPoint("TOP", c.plot, "BOTTOMLEFT", (i - 0.5) * bw, -2)
+    l:SetText(p[1] == 0 and "hoy" or (i % 2 == 0 and ("-" .. p[1]) or "")); l:Show()
+  end
+  local function line(tex, v, r, g, bb)
+    if not v or v <= 0 or hi <= 0 then tex:Hide(); return end
+    tex:ClearAllPoints(); tex:SetHeight(2); tex:SetPoint("LEFT", c.plot, "BOTTOMLEFT", 0, v / hi * (H2 - 4)); tex:SetPoint("RIGHT", c.plot, "BOTTOMRIGHT", 0, v / hi * (H2 - 4))
+    tex:SetColorTexture(r, g, bb, 0.9); tex:Show()
+  end
+  line(c.curLine, m and m.cur, 0.45, 0.85, 0.45)
+  line(c.avgLine, m and m.avg, 0.95, 0.75, 0.3)
+  c.max:SetText(hi > 0 and money(hi, 9) or "")
+  local L = {}
+  if m then
+    L[#L + 1] = "|cff74d874— Ahora:|r " .. money(m.cur)
+    if m.avg and m.avg > 0 then L[#L + 1] = "|cfff2bf4d— Se vende de media a:|r " .. money(m.avg) end
+    if m.med then L[#L + 1] = ("Mediana %d días: %s"):format(m.n or 0, money(m.med)) end
+    if m.spd then L[#L + 1] = ("Se venden %.1f al día"):format(m.spd) .. (m.rate and (" · se vende el %d %% de lo puesto"):format(math.floor(m.rate * 100 + 0.5)) or "") end
+    if m.qty and m.qty > 0 then L[#L + 1] = ("%d a la venta ahora"):format(m.qty) end
+  else L[#L + 1] = "Sin datos de mercado." end
+  c.info:SetText(table.concat(L, "\n"))
+  c.hint:SetText(#pts == 0 and "Sin historial." or "Barras: precio de mercado de cada día (Umbral Market)")
+  c:Show()
+end
 local function row(i, cols)
   local r = rows[i]
   if not r then
@@ -503,9 +569,12 @@ local function row(i, cols)
     r:SetScript("OnClick", function(self)
       local d = self.d; if not d then return end
       local link = d.link or select(2, GetItemInfo(d.id))
-      if IsShiftKeyDown() and link then local ins = (ChatFrameUtil and ChatFrameUtil.InsertLink) or ChatEdit_InsertLink; if ins then ins(link) end return end
-      local n = P.names[d.id]; if not n then return end
-      if not searchAH(n) then toList(n) end
+      local n = P.names[d.id] or (link and link:match("%[(.-)%]"))
+      if IsControlKeyDown() and link then local ins = (ChatFrameUtil and ChatFrameUtil.InsertLink) or ChatEdit_InsertLink; if ins then ins(link) end return end
+      if IsShiftKeyDown() then if n then toList(n) end return end
+      -- clic normal: ver su historial abajo y buscarlo en la subasta
+      win.sel = d.id; showChart(d.id, d); refresh()
+      if n and not searchAH(n) then RT:Print("abre la casa de subastas para buscar " .. n .. ".") end
     end)
   end
   -- columnas
@@ -618,6 +687,7 @@ refresh = function()
     for i = 1, math.min(#list, MAX_ROWS) do
       local d = list[i]
       local r = row(i, COLS); r.d = d
+      r.bg:SetColorTexture(1, 1, 1, d.id == win.sel and 0.1 or (i % 2 == 0 and 0.025 or 0))
       local _, _, _, _, tex = GetInstant(d.id)
       r.icon:SetIcon(tex)
       local q = P.qual[d.id]; local col = q and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q]
@@ -634,6 +704,11 @@ refresh = function()
     end
   end
   win.content:SetHeight(math.max(1, math.min(#list, MAX_ROWS) * ROW_H))
+  if win.chart then
+    local has = win.sel ~= nil
+    win.chart.empty:SetShown(not has)
+    for _, k in ipairs({"icon", "name", "info", "plot", "max", "hint"}) do win.chart[k]:SetShown(has) end
+  end
   win.scroll.Update()
   local empty
   if not realmDB() and not U then empty = "No hay datos de Auctionator. Abre la subasta con Auctionator para que haga su escaneo."
@@ -684,7 +759,21 @@ local function build()
   win.head = CreateFrame("Frame", nil, body); win.head:SetPoint("TOPLEFT", 4, -38); win.head:SetPoint("TOPRIGHT", -4, -38); win.head:SetHeight(22)
   UI.Solid(win.head, "BACKGROUND", {0, 0, 0}, 0.3):SetAllPoints()
   win.scroll = UI.Scroll(body)
-  win.scroll:SetPoint("TOPLEFT", 4, -62); win.scroll:SetPoint("BOTTOMRIGHT", -4, 28)
+  win.scroll:SetPoint("TOPLEFT", 4, -62); win.scroll:SetPoint("BOTTOMRIGHT", -4, 28 + CH_H + 6)
+  local c = CreateFrame("Frame", nil, body); win.chart = c
+  c:SetPoint("BOTTOMLEFT", 4, 28); c:SetPoint("BOTTOMRIGHT", -4, 28); c:SetHeight(CH_H)
+  UI.Solid(c, "BACKGROUND", C.panel, 1):SetAllPoints(); UI.Border(c, C.line)
+  c.icon = UI.Icon(c, 32); c.icon:SetPoint("TOPLEFT", 10, -10)
+  c.name = UI.Text(c, 13, true); c.name:SetPoint("LEFT", c.icon, "RIGHT", 8, 0); c.name:SetWidth(300); c.name:SetJustifyH("LEFT")
+  c.info = UI.Text(c, 11, false); c.info:SetPoint("TOPLEFT", c.icon, "BOTTOMLEFT", 0, -8); c.info:SetWidth(380); c.info:SetJustifyH("LEFT"); c.info:SetSpacing(3)
+  c.plot = CreateFrame("Frame", nil, c); c.plot:SetPoint("TOPLEFT", 440, -22); c.plot:SetPoint("BOTTOMRIGHT", -14, 22)
+  UI.Solid(c.plot, "BACKGROUND", {0, 0, 0}, 0.25):SetAllPoints()
+  c.bars, c.days = {}, {}
+  c.curLine = c.plot:CreateTexture(nil, "OVERLAY"); c.avgLine = c.plot:CreateTexture(nil, "OVERLAY")
+  c.max = UI.Text(c, 9, false, C.dim); c.max:SetPoint("BOTTOMLEFT", c.plot, "TOPLEFT", 0, 3)
+  c.hint = UI.Text(c, 9, false, C.dim); c.hint:SetPoint("BOTTOMRIGHT", c.plot, "TOPRIGHT", 0, 3)
+  c.empty = UI.Text(c, 12, false, C.dim); c.empty:SetPoint("CENTER"); c.empty:SetText("Clic en un objeto: lo busca en la subasta y aquí ves su historial de precios.")
+  c:SetScript("OnShow", nil)
   win.content = win.scroll.child; win.content:SetWidth(W - 24)
   win.empty = UI.Text(body, 12, false, C.dim); win.empty:SetPoint("TOPLEFT", 16, -74); win.empty:SetWidth(W - 40); win.empty:SetJustifyH("LEFT")
   win.foot = UI.Footer(win, 24)
