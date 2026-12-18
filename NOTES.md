@@ -1,1 +1,2 @@
-- Portales: al lado de la ventanita, una lista de Pagos: quién te ha dado dinero por trade, cuánto y hace cuánto. Blanco con punto verde = sigue en tu grupo; gris = ya no está.
+- Nombres en ruso (y coreano/chino) ya se leen en todo el addon: la fuente usa las del juego para esos alfabetos.
+- Portales, Pagos: nombre en color de clase; los que ya no están en el grupo salen apagados.

@@ -12,21 +12,42 @@ UI.Q = { -- colores de calidad
 
 local floor, max, min = math.floor, math.max, math.min
 
+-- Familias de fuente: Barlow para el alfabeto latino y las del juego para el ruso, coreano y chino
+-- (Barlow no tiene cirílico: sin esto los nombres rusos salen como cuadraditos)
+local families = {}
+local function family(size, bold)
+  if not CreateFontFamily then return nil end
+  size = math.floor(size or 12)
+  local key = (bold and "B" or "R") .. size
+  if families[key] ~= nil then return families[key] or nil end
+  local ok, f = pcall(CreateFontFamily, "RajneeToolsFont" .. key, {
+    {alphabet = "roman", file = bold and UI.FONTB or UI.FONT, height = size, flags = ""},
+    {alphabet = "russian", file = "Fonts\\FRIZQT___CYR.TTF", height = size, flags = ""},
+    {alphabet = "korean", file = "Fonts\\2002.TTF", height = size, flags = ""},
+    {alphabet = "simplifiedchinese", file = "Fonts\\ARKai_T.ttf", height = size, flags = ""},
+    {alphabet = "traditionalchinese", file = "Fonts\\blei00d.TTF", height = size, flags = ""},
+  })
+  families[key] = (ok and f) or false
+  return families[key] or nil
+end
+local function applyFont(fs, size, bold)
+  local fam = family(size, bold)
+  if fam then fs:SetFontObject(fam) return end
+  local ok = fs:SetFont(bold and UI.FONTB or UI.FONT, size or 12, "")
+  if ok == false then fs:SetFontObject(bold and "GameFontNormal" or "GameFontHighlight") end
+end
+
 -- Texto con la fuente del addon (si no carga, la del juego)
 function UI.Text(parent, size, bold, color, layer)
   local fs = parent:CreateFontString(nil, layer or "OVERLAY")
-  local ok = fs:SetFont(bold and UI.FONTB or UI.FONT, size or 12, "")
-  if ok == false then fs:SetFontObject(bold and "GameFontNormal" or "GameFontHighlight") end
+  applyFont(fs, size, bold)
   fs:SetShadowOffset(1, -1); fs:SetShadowColor(0, 0, 0, 0.85)
   local c = color or C.text
   fs:SetTextColor(c[1], c[2], c[3])
   fs:SetJustifyH("LEFT")
   return fs
 end
-function UI.SetFont(fs, size, bold)
-  local ok = fs:SetFont(bold and UI.FONTB or UI.FONT, size or 12, "")
-  if ok == false then fs:SetFontObject(bold and "GameFontNormal" or "GameFontHighlight") end
-end
+function UI.SetFont(fs, size, bold) applyFont(fs, size, bold) end
 
 function UI.Solid(parent, layer, c, a)
   local t = parent:CreateTexture(nil, layer or "BACKGROUND")

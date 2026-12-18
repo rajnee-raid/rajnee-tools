@@ -436,12 +436,15 @@ local function refreshPay()
   for i = 1, PAY_MAX do
     local r, p = pay.rows[i], list[i]
     if p and i <= n then
-      local inGroup = unitFor(p.name) ~= nil
+      local u = unitFor(p.name)
+      local inGroup = u ~= nil
+      if not p.cls and u then local _, c = UnitClass(u); p.cls = c end
       r.dot:SetShown(inGroup)
-      r.name:SetText((inGroup and "|cffffffff" or "|cff776a5c") .. p.name .. "|r")
+      -- color de clase; los que ya no están en el grupo, apagados
+      r.name:SetText(p.name); r.name:SetTextColor(classColor(p.cls))
+      r:SetAlpha(inGroup and 1 or 0.4)
       if (p.money or 0) > 0 then
-        local m = money(p.money)
-        r.money:SetText(inGroup and m or ("|cff776a5c" .. m:gsub("|cffffffff", "|cff776a5c") .. "|r"))
+        r.money:SetText(money(p.money))
       else
         r.money:SetText("|cff9a8a7asin dinero|r")
       end
@@ -577,11 +580,14 @@ SlashCmdList.RAJNEEPORT = toggle
 -- Eventos
 -------------------------------------------------------------------------------
 local tradeWith, tradeMoney, tradePending = nil, 0, false
+local tradeClass
 -- nombre de con quién comercias: se intenta en cada evento del trade (en algunos clientes aún no está en TRADE_SHOW)
 local function grabTradeName()
   local n = UnitName and UnitName("NPC")
   if not n or n == "" then n = TradeFrameRecipientNameText and TradeFrameRecipientNameText:GetText() end
   if n and n ~= "" and n ~= UNKNOWNOBJECT then tradeWith = n end
+  local _, cls = UnitClass and UnitClass("NPC")
+  if cls then tradeClass = cls end
 end
 -- ¿a quién de la cola corresponde este trade?
 local function tradeTarget()
@@ -607,14 +613,14 @@ local function tradeDone()
   local who = (q and q.short) or (tradeWith and shortName(tradeWith))
   if who then
     CDB.pays = CDB.pays or {}
-    table.insert(CDB.pays, 1, {name = who, money = tradeMoney or 0, at = time()})
+    table.insert(CDB.pays, 1, {name = who, money = tradeMoney or 0, at = time(), cls = (q and q.class) or tradeClass})
     while #CDB.pays > 30 do table.remove(CDB.pays) end
   end
   if q then remove(q, true)
   elseif tradeMoney and tradeMoney > 0 and #queue > 0 then
     RT:Print(("trade con %s completado, pero no sé quién de la cola es: márcalo con el tick."):format(tradeWith or "?"))
   end
-  tradeMoney, tradeWith, lastTradeClick = 0, nil, nil
+  tradeMoney, tradeWith, lastTradeClick, tradeClass = 0, nil, nil, nil
   refresh()
 end
 RT._portPay = function() return pay and pay:IsShown(), pay and pay.rows[1].name:GetText(), pay and pay.rows[1].money:GetText() end
