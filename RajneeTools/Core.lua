@@ -2,7 +2,7 @@
 local ADDON = ...
 RajneeTools = RajneeTools or {}
 local RT = RajneeTools
-RT.version = "1.36.20"
+RT.version = "1.36.21"
 RT.media = "Interface\\AddOns\\" .. ADDON .. "\\media\\"
 RT.modules, RT.order, RT.bodies = {}, {}, {}
 RT.TAG = "|cffd4a24cRajnee|r |cffe8d5b0Tools|r"
