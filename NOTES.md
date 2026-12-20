@@ -1,1 +1,1 @@
-- Precios de la AH actualizados (EU · PvP · Horda, datos de 2026-12-20 03:00 UTC). Data by Umbral Market.
+- Precios de la AH actualizados (EU · PvP · Horda, datos de 2026-12-20 04:00 UTC). Data by Umbral Market.
